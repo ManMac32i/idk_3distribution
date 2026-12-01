@@ -56,8 +56,9 @@ class Problem:
         return sum(c.demand for c in self.clients)
 
     def route_co2(self, route):
-        # g of CO2 of one truck trip, e.g. route = [0, 3, 1, 0]
+        # CO2 of one truck trip, e.g. route = [0, 3, 1, 0]
         # the truck leaves the depot full and the load decreases after each delivery
+        # returns (g of CO2 of the trip, total load of the trip in kg)
         distances = []
 
         if self.distance_matrix_km is not None:
@@ -74,5 +75,5 @@ class Problem:
         for i, dist in enumerate(distances):
             co2 += get_co2(dist, load, "truck", self.include_tare, self.include_build)
             load -= demands[i+1]
-        return co2
+        return co2, sum(demands)
 
