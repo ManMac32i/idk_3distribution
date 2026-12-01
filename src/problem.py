@@ -4,7 +4,7 @@ from scipy.spatial.distance import cdist
 from .client import Client
 from .helpers.data_getter import get_data
 from .helpers.configuration import HM_PER_KM
-
+from .helpers.co2_calculation import get_co2
 
 class Problem:
     """Common data of an instance, shared by all scenarios.
@@ -55,9 +55,24 @@ class Problem:
         # total demand of all clients in kg (the depot has no demand)
         return sum(c.demand for c in self.clients)
 
+    def route_co2(self, route):
+        # g of CO2 of one truck trip, e.g. route = [0, 3, 1, 0]
+        # the truck leaves the depot full and the load decreases after each delivery
+        distances = []
 
-if __name__ == '__main__':
-    p = Problem(1)
-    print(p.depot, p.capacity)
-    for k in range(1, p.n_clients() + 1):
-        print(f"Client {k} is {p.depot_distances_km[k]:.3f} km from the depot")
+        if self.distance_matrix_km is not None:
+            for i in range(len(route)-1):
+                distances.append(self.distance_matrix_km[route[i], route[i+1]])
+        else:
+            for i in range(len(route)-1):
+                distances.append(np.linalg.norm(self.coords_hm[route[i]] - self.coords_hm[route[i+1]]) / HM_PER_KM)
+        
+        demands = [self.demands_kg[node] for node in route]
+        load = sum(demands)
+        co2 = 0
+
+        for i, dist in enumerate(distances):
+            co2 += get_co2(dist, load, "truck", self.include_tare, self.include_build)
+            load -= demands[i+1]
+        return co2
+
