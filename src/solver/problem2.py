@@ -1,6 +1,4 @@
 import os
-import gurobipy as gp
-from gurobipy import GRB
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -8,7 +6,7 @@ from collections import defaultdict
 
 from ..problem import Problem
 from ..helpers.configuration import RESULTS_FOLDERS
-from ..helpers.co2_calculation import get_co2
+from .scenario2 import gurobi
 
 class Problem2(Problem):
     """
@@ -17,6 +15,10 @@ class Problem2(Problem):
         - CO2 of each arc computed with get_co2 (same formula as scenario 1):
           load carried on the arc + empty truck weight (if include_tare)
           + building emissions of the truck spread over its lifespan in km (if include_build)
+
+        Each solution method lives in its own module of src/solver/scenario2/ and returns the
+        solution as arcs (i, j, q in tonnes) plus metadata. This class keeps the common code:
+        running each method, saving the results in the common CSV format and plotting them.
     """
 
     def __init__(self,
@@ -30,139 +32,59 @@ class Problem2(Problem):
         self.calculate_distance_matrix_km()
         return self.distance_matrix_km
 
+    def save_solution_csv(self,
+                          solution,
+                          meta,
+                          method_name,
+                          test_mode=True):
+        """Save a scenario 2 solution in the common CSV format of every method.
+
+        Format: one ``# key: value`` line per entry of ``meta``, then a header row
+        ``i,j,q`` and one row per arc used (q = load on the arc in tonnes).
+        If ``solution`` is None only the metadata is written.
+
+        The file is ``<results folder>/scenario2/<method_name>_instance_<k>.csv``,
+        in the local folder if ``test_mode`` else in the shared one.
+        Returns the path of the file.
+        """
+        destination_folder = RESULTS_FOLDERS["local"] if test_mode else RESULTS_FOLDERS["shared"]
+        results_dir = f"{destination_folder}/scenario2"
+        os.makedirs(results_dir, exist_ok=True)
+        path = f"{results_dir}/{method_name}_instance_{self.instance}.csv"
+
+        with open(path, "w") as f:
+            for k, v in meta.items():
+                f.write(f"# {k}: {v}\n")
+            if solution is not None:
+                solution.to_csv(f, index=False, lineterminator="\n")  # avoid blank lines on Windows
+        return path
+
     def solve_gurobi(self,
                      time_limit=600,
-                     gap_limit = 0.01,
+                     gap_limit=0.01,
                      verbose=False,
                      test_mode=True,
                      results_fname_prefix='gurobi',
                      save_results=True):
-            node_labels = list(range(len(self.clients) + 1))  # define node labels (depot is 0, clients are 1,...,n)
-            client_labels = list(range(1, len(self.clients) + 1))  # define client labels (1,2,...,n)
-            demands = [0] + [c.demand/1000 for c in self.clients]  # define demands in tonnes (0 for depot, positive for clients)
-            distance_matrix = self.compute_distance_matrix()  # distance matrix (km)
-            capacity = self.capacity / 1000  # truck capacity in tonnes, from the instance file
+        """Solve with the Gurobi MILP (scenario2/gurobi.py) and save the result.
 
-            # CO2 (g) of each arc, split in the two parts of get_co2:
-            # - load_emissions[i, j]: g of CO2 per tonne of goods carried on arc (i, j)
-            # - tare_build_emissions[i, j]: g of CO2 of using arc (i, j) whatever the load:
-            #   empty truck weight (if include_tare) + building emissions per km (if include_build)
-            load_emissions = {(i, j): get_co2(distance_matrix[i, j], 1000, "truck",
-                                              include_tare=False,
-                                              include_build=False)
-                         for i in node_labels for j in node_labels if i != j}
-            tare_build_emissions = {(i, j): get_co2(distance_matrix[i, j], 0, "truck",
-                                                    self.include_tare,
-                                                    self.include_build)
-                         for i in node_labels for j in node_labels if i != j}
+        Returns None if no solution was found, else a dict with
+        "solution" (DataFrame i, j, q), "objective_value" (g of CO2) and "optimality_gap".
+        """
+        solution, meta = gurobi.solve_gurobi(self, time_limit=time_limit, gap_limit=gap_limit, verbose=verbose)
 
-            ######## Define model #########
+        if save_results:
+            path = self.save_solution_csv(solution, meta, results_fname_prefix, test_mode)
+            if verbose:
+                print(f"Results saved to {path}")
 
-            m = gp.Model(f"FCVRP_{len(node_labels)}")
-
-            ######## Define variables #########
-
-            a = m.addVars(node_labels, node_labels, vtype=GRB.BINARY, name="a")  # indicator of arc being used
-            q = m.addVars(node_labels, node_labels, vtype=GRB.CONTINUOUS, name="q")  # quantity of goods transported on arc
-
-            ######## Define objective #########
-
-            # total g of CO2 = goods transported + (empty truck weight + building emissions) on every arc used
-            m.setObjective(gp.quicksum(load_emissions[i, j] * q[i, j]
-                                       + tare_build_emissions[i, j] * a[i, j] for i, j in load_emissions),
-                           GRB.MINIMIZE)
-
-            ######## Define constraints #########
-
-            m.addConstrs((q[i,i] == 0 for i in node_labels),
-                         name="no_self_loops_q")
-            
-            m.addConstrs((a[i,i] == 0 for i in node_labels),
-                         name="no_self_loops_a")
-            
-            m.addConstrs((q[i,j] <= capacity * a[i,j] for i in node_labels for j in node_labels if i != j),
-                        name="quantity_arc_relation")
-            
-            m.addConstrs((gp.quicksum(a[i,j] for j in node_labels) == 1 for i in client_labels),
-                         name="each_client_served_once")
-
-            m.addConstr((gp.quicksum(a[0,j] for j in node_labels) >= 1),
-                         name="depot_leaves_at_least_once")
-
-            m.addConstrs((gp.quicksum(a[i,j] for j in node_labels) == gp.quicksum(a[j,i] for j in node_labels) for i in node_labels),
-                         name="arc_flow_conservation")
-
-            # each client keeps exactly its demand: goods in - goods out >= demand (also eliminates subtours)
-            m.addConstrs((gp.quicksum(q[j,i] for j in node_labels) - gp.quicksum(q[i,j] for j in node_labels) >= demands[i] for i in client_labels),
-                         name="goods_flow_conservation")
-
-            # Add optional constraints to speed up solving
-
-            # m.addConstrs((a[i,j] + a[j,i] <= 1 for i in client_labels for j in client_labels if i != j),
-            #              name="only_one_direction")
-
-            ######## Specify solver parameters if needed #########
-
-            m.Params.TimeLimit = time_limit        # seconds
-            m.Params.MIPGap = gap_limit            # 1 %
-
-            if not verbose:
-                m.Params.OutputFlag = 0
-
-            ######## Solve #########
-
-            m.optimize() 
-
-            if m.status == GRB.OPTIMAL:
-                print("Optimal solution found.")
-            elif m.status == GRB.TIME_LIMIT:
-                print("Time limit reached.")
-            elif m.status == GRB.INFEASIBLE:
-                print("Model is infeasible.")
-
-            if m.SolCount == 0:
-                print("No solution found.")
-                result = None
-            else: 
-                a_val = m.getAttr('X', a)
-                q_val = m.getAttr('X', q)
-
-                sol = [[k[0], k[1], round(q_val[k], 2)] for k in a_val.keys() if a_val[k] > 0.5]
-                sol = pd.DataFrame(sol, columns=['i', 'j', 'q'])
-
-                result = {
-                "solution": sol,
-                "objective_value": m.objVal,
-                "optimality_gap": m.MIPGap
-                }
-
-            if save_results:
-                destination_folder = RESULTS_FOLDERS["local"] if test_mode else RESULTS_FOLDERS["shared"]
-                results_dir=f"{destination_folder}/scenario2"
-
-                if verbose:
-                    print(f"Saving results to {results_dir}/{results_fname_prefix}_instance_{self.instance}.csv")
-                
-                os.makedirs(results_dir, exist_ok=True)
-                path = f"{results_dir}/{results_fname_prefix}_instance_{self.instance}.csv"
-
-                meta = {
-                    "instance":   self.instance,
-                    "status":     m.Status,                       # 2 = OPTIMAL, 9 = TIME_LIMIT, 3 = INFEASIBLE
-                    "time_limit": m.Params.TimeLimit,             # preset parameter
-                    "runtime":    round(m.Runtime, 2),            # actual execution time
-                    "obj_val_g":    round(m.ObjVal, 2) if result else None,
-                    "obj_bound":  round(m.ObjBound, 2) if result else None,
-                    "mip_gap":    round(m.MIPGap, 4) if result else None,  # obtained optimality gap
-                }
-
-                with open(path, "w") as f:
-                    for k, v in meta.items():
-                        f.write(f"# {k}: {v}\n")
-                    if m.SolCount > 0:
-                        sol.to_csv(f, index=False)
-            return result
-
+        if solution is None:
+            return None
+        return {
+            "solution": solution,
+            "objective_value": meta["obj_val_g"],
+            "optimality_gap": meta["mip_gap"],
+        }
 
     def plot_trips_scenario2(self,
                              csv_path,
@@ -177,7 +99,7 @@ class Problem2(Problem):
         subtitle lists every metadata entry found at the top of the CSV file,
         whatever its keys are, so the function works for any solution method.
 
-        Expected CSV format (as written by ``solve_gurobi``):
+        Expected CSV format (as written by ``save_solution_csv`` for every method):
 
         * Optional metadata lines at the top, each of the form ``# key: value``
           (e.g. ``# runtime: 3.13``, ``# mip_gap: 0.04``).
