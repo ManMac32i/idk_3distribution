@@ -11,6 +11,9 @@ zeros (depot) separate the truck trips; two consecutive zeros are an empty trip.
 from ...helpers.string_model import string_to_routes
 import random
 import math
+import time
+import pandas as pd
+from tqdm import tqdm
 
 def string_cost(problem, S, omega):
     """Objective H(S) of a string solution
@@ -146,7 +149,7 @@ def is_feasible(problem, S):
             return False
     return True
 
-def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad', seed = 23):
+def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad', seed = 23, verbose = False):
     problem.calculate_distance_matrix_km()
     rng = random.Random(seed)
     S0 = INITIAL_SOLUTION_METHODS[method](problem)
@@ -160,10 +163,16 @@ def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad',
 
     P = [1/len(operators)] * len(operators)
 
+    n_levels = max(1, math.ceil(math.log(T_end / T0) / math.log(tau)))
+    if verbose:
+        print(f"SMSA instance {problem.instance}, seed {seed}: T0={T0:.2f}, {n_levels} levels x {LevelLoop} moves, "
+              f"initial cost {H_best:.2f} g")
+    progress = tqdm(total=n_levels, unit="level", disable=not verbose)
+
     while T > T_end:
         T = T * tau
         successes = [0] * len(operators)
-        for k in range(LevelLoop):
+        for _ in range(LevelLoop):
             S_new, o = random_move(S, operators, rng, P)
             H_new = string_cost(problem, S_new, omega)
             delta_H = H_new - H
@@ -174,5 +183,56 @@ def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad',
                     S_best, H_best = S.copy(), H
         if sum(successes) > 0:
             P = [0.1 + 0.7 * s / sum(successes) for s in successes]
+        progress.update(1)
+        progress.set_postfix_str(f"T={T:.2f} best={H_best:.2f} g "
+                                 + " ".join(f"{o}={p:.2f}" for o, p in zip(operators, P)))
 
-    return S_best, H_best
+    progress.close()
+    return S_best, H_best, T0
+
+
+# OUTPUT IN THE COMMON FORMAT OF SCENARIO 2
+
+def string_to_arcs(problem, S):
+    """Arcs of a string solution in the common format of scenario 2.
+
+    Returns:
+        DataFrame with columns i, j, q: one row per arc used, q = load on the arc in tonnes
+        (the truck leaves the depot full and the load decreases after each delivery).
+    """
+    arcs = []
+    for r in string_to_routes(S):
+        load = sum(problem.demands_kg[node] for node in r)
+        for a, b in zip(r[:-1], r[1:]):
+            arcs.append([a, b, round(load / 1000, 2)])
+            load -= problem.demands_kg[b]
+    return pd.DataFrame(arcs, columns=['i', 'j', 'q'])
+
+def solve_sa(problem, tau, T_end, LevelLoop, operators, omega=1000, method='bad', seed=23, verbose=False):
+    """Run the SMSA and return the solution in the common format of scenario 2.
+
+    Returns:
+        (solution, meta):
+        - solution: DataFrame i, j, q (q in tonnes), see string_to_arcs.
+        - meta: dict of metadata written at the top of the results CSV.
+    """
+    start = time.time()
+    S_best, H_best, T0 = smsa(problem, tau, T_end, LevelLoop, operators, omega, method, seed, verbose)
+    runtime = time.time() - start
+
+    meta = {
+        "instance":         problem.instance,
+        "method":           "smsa",
+        "initial_solution": method,
+        "operators":        " ".join(operators),
+        "tau":              tau,
+        "T_end":            T_end,
+        "LevelLoop":        LevelLoop,
+        "omega":            omega,
+        "seed":             seed,
+        "T0":               round(float(T0), 2),
+        "runtime":          round(runtime, 2),
+        "obj_val_g":        round(float(H_best), 2),
+        "n_trips":          len(string_to_routes(S_best)),
+    }
+    return string_to_arcs(problem, S_best), meta

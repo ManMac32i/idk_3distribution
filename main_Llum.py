@@ -5,6 +5,7 @@ from src.solver.scenario2.simulated_annealing import (string_cost, basic_bad_sol
                                                       swap, relocation, fn_2_opt,
                                                       random_move, calculate_initial_temperature,
                                                       smsa, is_feasible)
+from experiments.scenario2 import run_paper_parameters, run_gurobi, plot_results
 
 def test_SA_operators():
     p = Problem2(5, include_tare=True, include_build=False)
@@ -68,7 +69,9 @@ def test_smsa():
 if __name__ == '__main__':
     # test_SA_operators()
     # test_random_move_temperature()
-    test_smsa()
-
-
-
+    # test_smsa()
+    # Run paper parameters
+    # run_paper_parameters()
+    plot_results()
+    run_gurobi()
+    plot_results(pattern="gurobi", method_name="Gurobi")

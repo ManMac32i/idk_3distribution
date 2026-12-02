@@ -3,3 +3,4 @@
 # as a DataFrame of arcs (i, j, q in tonnes) plus a dict of metadata, so that
 # Problem2.save_solution_csv and Problem2.plot_trips_scenario2 work for every method.
 from .gurobi import solve_gurobi
+from .simulated_annealing import solve_sa
