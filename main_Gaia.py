@@ -3,7 +3,7 @@ import time
 import pandas as pd
 
 from src import Problem1, Problem2
-from src.helpers import RESULTS_FOLDERS
+from experiments import benchmark_gurobi
 
 def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
                                          results_dir):
@@ -66,15 +66,7 @@ def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
 
 if __name__ == '__main__':
     test_mode = True # Set to True to save results locally, False to save in the shared "results" folder
-    results_dir = RESULTS_FOLDERS["local"] if test_mode else RESULTS_FOLDERS["shared"]
+    instances = list(range(1, 4))
 
-    pipeline_gurobi_scenario1_comparison(gurobi_time_limit=30,
-                                         results_dir=results_dir)
-
-    instances = [13]
-    for instance in instances:
-        p2 = Problem2(instance=instance, include_tare=True, include_build=True)
-        
-        p2.solve_gurobi(time_limit=60, test_mode=test_mode)
-        p2.plot_trips_scenario2(solution_method="Gurobi",
-                                csv_path=f'{results_dir}/scenario2/gurobi_instance_{instance}.csv')
+    p2 = Problem2(instance=instances[2], include_tare=True, include_build=False)
+    p2.solve_gurobi(time_limit=120, gap_limit=1e-4, results_fname_prefix='gurobi_test', add_optional_cuts=False)
