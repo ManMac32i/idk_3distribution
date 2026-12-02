@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from ..problem import Problem
 from ..helpers.configuration import RESULTS_FOLDERS
-from .scenario2 import gurobi
+from .scenario2 import gurobi, simulated_annealing
 
 class Problem2(Problem):
     """
@@ -114,6 +114,37 @@ class Problem2(Problem):
             "objective_value": meta["obj_val_g"],
             "optimality_gap": meta["mip_gap"],
             "log_summary": log_summary,
+        }
+
+    def solve_sa(self,
+                 tau=0.99,
+                 T_end=0.1,
+                 LevelLoop=5000,
+                 operators=("swap", "relocation", "2-opt"),
+                 omega=1000,
+                 method='bad',
+                 seed=23,
+                 verbose=False,
+                 test_mode=True,
+                 results_fname_prefix='sa',
+                 save_results=True):
+        """Solve with the SMSA of Xiao et al. 2012 (scenario2/simulated_annealing.py) and save the result.
+
+        Default parameters are the ones of the paper (tau, T_end, LevelLoop).
+        Returns a dict with "solution" (DataFrame i, j, q), "objective_value" (g of CO2) and "meta".
+        """
+        solution, meta = simulated_annealing.solve_sa(self, tau, T_end, LevelLoop, list(operators),
+                                                      omega, method, seed, verbose)
+
+        if save_results:
+            path = self.save_solution_csv(solution, meta, results_fname_prefix, test_mode)
+            if verbose:
+                print(f"Results saved to {path}")
+
+        return {
+            "solution": solution,
+            "objective_value": meta["obj_val_g"],
+            "meta": meta,
         }
 
     def plot_trips_scenario2(self,
