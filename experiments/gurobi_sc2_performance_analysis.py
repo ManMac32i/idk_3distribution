@@ -1,9 +1,9 @@
 import os
 import pandas as pd
 
-from solver.scenario2 import solve_gurobi
-from solver import Problem2
-from helpers import RESULTS_FOLDERS
+from src.solver.scenario2 import solve_gurobi
+from src.solver import Problem2
+from src.helpers import RESULTS_FOLDERS
 
 
 def benchmark_gurobi(instances,

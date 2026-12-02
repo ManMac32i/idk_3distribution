@@ -72,6 +72,7 @@ if __name__ == '__main__':
     # test_smsa()
     # Run paper parameters
     # run_paper_parameters()
-    plot_results()
-    run_gurobi()
-    plot_results(pattern="gurobi", method_name="Gurobi")
+    # plot_results()
+    # run_gurobi()
+    # plot_results(pattern="gurobi", method_name="Gurobi")
+    from experiments.gurobi_sc2_performance_analysis import benchmark_gurobi
