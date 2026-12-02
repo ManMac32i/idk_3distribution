@@ -9,6 +9,8 @@ zeros (depot) separate the truck trips; two consecutive zeros are an empty trip.
 """
 
 from ...helpers.string_model import string_to_routes
+import random
+import math
 
 def string_cost(problem, S, omega):
     """Objective H(S) of a string solution
@@ -73,9 +75,104 @@ def relocation(S, i, j):
     return S_new
 
 def fn_2_opt(S, i, j):
-    assert i < j, "For the function 2-opt, the first index should be lower than the second, to avoid simmetric operations"
+    assert i < j, "For the function 2-opt, the first index should be lower than the second, to avoid symmetric operations"
     S_new = S.copy()
     for h in range(i, j+1):
         S_new[h] = S[i + j - h]
     return S_new
 
+
+# FINDING NEIGHBOURS
+
+OPERATORS = {
+    "swap": swap,
+    "relocation": relocation,
+    "2-opt": fn_2_opt
+}
+
+def random_move(S, operators, rng, weights=None):
+    """Apply one exchange rule, chosen at random, on two random positions of S.
+
+    Positions are drawn in 1 .. len(S)-2, so the first and last zeros never move.
+
+    Args:
+        S: string solution.
+        operators: list of names of OPERATORS to choose from.
+        rng: random.Random generator.
+        weights: probability of each operator (None = uniform).
+
+    Returns:
+        (new string, name of the operator used).
+    """
+    o = rng.choices(operators, weights=weights)[0]
+    i, j = rng.sample(range(1, len(S) - 1), 2)
+    if o == '2-opt' and i > j:
+        i, j = j, i
+    return OPERATORS[o](S, i, j), o
+
+def calculate_initial_temperature(problem, S, operators, rng, omega, num_neighbours=1000):
+    """Initial temperature T0: maximum |H(S_new) - H(S)| over num_neighbours random neighbours of S.
+
+    Args:
+        problem: Problem2 instance.
+        S: initial string solution.
+        operators: list of names of OPERATORS to choose from.
+        rng: random.Random generator.
+        omega: penalty in g of CO2 per kg of load above the truck capacity.
+        num_neighbours: number of random moves of the walk (default 1000).
+
+    Returns:
+        (T0 in g of CO2, incumbent string at the end of the walk).
+    """
+    cost = string_cost(problem, S, omega)
+    max_diff = 0
+    for _ in range(num_neighbours):
+        newS, _ = random_move(S, operators, rng)
+        new_cost = string_cost(problem, newS, omega)
+        diff_cost = abs(new_cost - cost)
+        max_diff = diff_cost if diff_cost>max_diff else max_diff
+        S, cost = newS, new_cost  # the neighbour becomes the incumbent
+    return max_diff, S
+
+# ALGORITHM SMSA
+
+INITIAL_SOLUTION_METHODS = {
+    "bad": basic_bad_solution
+}
+
+def is_feasible(problem, S):
+    for r in string_to_routes(S):
+        if sum(problem.demands_kg[node] for node in r) > problem.capacity:
+            return False
+    return True
+
+def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad', seed = 23):
+    problem.calculate_distance_matrix_km()
+    rng = random.Random(seed)
+    S0 = INITIAL_SOLUTION_METHODS[method](problem)
+    S = S0.copy()
+    T0, S = calculate_initial_temperature(problem, S, operators, rng, omega, num_neighbours=1000)
+    T = T0
+    H = string_cost(problem, S, omega)
+
+    S_best = S0.copy()
+    H_best = string_cost(problem, S0, omega)
+
+    P = [1/len(operators)] * len(operators)
+
+    while T > T_end:
+        T = T * tau
+        successes = [0] * len(operators)
+        for k in range(LevelLoop):
+            S_new, o = random_move(S, operators, rng, P)
+            H_new = string_cost(problem, S_new, omega)
+            delta_H = H_new - H
+            if delta_H <= 0 or rng.random() < math.exp(-delta_H / T):
+                S, H = S_new, H_new
+                successes[operators.index(o)] += 1
+                if H < H_best and is_feasible(problem, S):
+                    S_best, H_best = S.copy(), H
+        if sum(successes) > 0:
+            P = [0.1 + 0.7 * s / sum(successes) for s in successes]
+
+    return S_best, H_best
