@@ -19,6 +19,7 @@ class Problem2(Problem):
         Each solution method lives in its own module of src/solver/scenario2/ and returns the
         solution as arcs (i, j, q in tonnes) plus metadata. This class keeps the common code:
         running each method, saving the results in the common CSV format and plotting them.
+        The Gurobi method also returns a summary of its log;
     """
 
     def __init__(self,
@@ -62,21 +63,49 @@ class Problem2(Problem):
     def solve_gurobi(self,
                      time_limit=600,
                      gap_limit=0.01,
+                     seed=None,
+                     threads=None,
+                     add_optional_cuts=False,
                      verbose=False,
                      test_mode=True,
                      results_fname_prefix='gurobi',
-                     save_results=True):
+                     save_results=True,
+                     save_log=False):
         """Solve with the Gurobi MILP (scenario2/gurobi.py) and save the result.
 
+        time_limit, gap_limit, seed, threads, add_optional_cuts and verbose are passed to
+        gurobi.solve_gurobi (see its docstring).
+        If save_results is True, the solution is saved with save_solution_csv.
+        If save_log is True, the log summary of the run is saved (one row, overwritten) in
+        <results folder>/scenario2/<results_fname_prefix>_log_summary_instance_<k>.csv,
+        also when no solution was found.
+        Both files go in the local results folder if test_mode, else in the shared one.
+
         Returns None if no solution was found, else a dict with
-        "solution" (DataFrame i, j, q), "objective_value" (g of CO2) and "optimality_gap".
+        "solution" (DataFrame i, j, q), "objective_value" (g of CO2), "optimality_gap"
+        and "log_summary" (dict with the essential information of the Gurobi log).
         """
-        solution, meta = gurobi.solve_gurobi(self, time_limit=time_limit, gap_limit=gap_limit, verbose=verbose)
+        solution, meta, log_summary = gurobi.solve_gurobi(self,
+                                                          time_limit=time_limit,
+                                                          gap_limit=gap_limit,
+                                                          seed=seed,
+                                                          threads=threads,
+                                                          add_optional_cuts=add_optional_cuts,
+                                                          verbose=verbose)
 
         if save_results:
             path = self.save_solution_csv(solution, meta, results_fname_prefix, test_mode)
             if verbose:
                 print(f"Results saved to {path}")
+
+        if save_log:
+            destination_folder = RESULTS_FOLDERS["local"] if test_mode else RESULTS_FOLDERS["shared"]
+            results_dir = f"{destination_folder}/scenario2"
+            os.makedirs(results_dir, exist_ok=True)
+            path = f"{results_dir}/{results_fname_prefix}_log_summary_instance_{self.instance}.csv"
+            pd.DataFrame([log_summary]).to_csv(path, index=False)
+            if verbose:
+                print(f"Log summary saved to {path}")
 
         if solution is None:
             return None
@@ -84,6 +113,7 @@ class Problem2(Problem):
             "solution": solution,
             "objective_value": meta["obj_val_g"],
             "optimality_gap": meta["mip_gap"],
+            "log_summary": log_summary,
         }
 
     def plot_trips_scenario2(self,
