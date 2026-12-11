@@ -6,6 +6,8 @@ from src.solver.scenario2.simulated_annealing import (string_cost, basic_bad_sol
                                                       random_move, calculate_initial_temperature,
                                                       smsa, is_feasible)
 from experiments.scenario2 import run_paper_parameters, run_gurobi, plot_results
+from src import Problem, Problem3
+from src.solver.scenario3.candidates_grid import grid_candidates
 
 def test_SA_operators():
     p = Problem2(5, include_tare=True, include_build=False)
@@ -66,13 +68,43 @@ def test_smsa():
     assert is_feasible(p, S_best), f"smsa: solution exceeds the capacity {S_best}"
     assert H_best < H_bad, f"smsa: got {H_best}, expected < {H_bad}"
 
+def test_grid_candidates():
+    size_km = 3
+    cell = size_km * 10  # cell side in hm
+
+    # instance 1: points in [1, 98] x [2, 97] -> 4 x 4 cells of 30 hm
+    p = Problem(1, include_tare=True, include_build=False)
+    c = grid_candidates(p, size_km)
+    print("grid candidates instance 1:", c.shape, "first", c[0], "last", c[-1])
+    assert c.shape == (16, 2), f"grid: got shape {c.shape}, expected (16, 2)"
+    assert tuple(c[0]) == (16, 17), f"grid: first centre {c[0]}, expected (16, 17)"
+
+    # instance 7 (negative coordinates): every point lies in some cell
+    p = Problem(7, include_tare=True, include_build=False)
+    c = grid_candidates(p, size_km)
+    print("grid candidates instance 7:", c.shape, "first", c[0])
+    for point in p.coords_hm:
+        inside = False
+        for centre in c:
+            if abs(point[0] - centre[0]) <= cell / 2 and abs(point[1] - centre[1]) <= cell / 2:
+                inside = True
+        assert inside, f"grid: point {point} is not in any cell"
+
 if __name__ == '__main__':
     # test_SA_operators()
     # test_random_move_temperature()
     # test_smsa()
+    test_grid_candidates()
+
+    # Plot grid candidates (scenario 3)
+    size_km = 3
+    for instance in [1, 7]:
+        p3 = Problem3(instance, include_tare=True, include_build=False)
+        candidates = grid_candidates(p3, size_km)
+        p3.plot_candidates(candidates, "grid", size_km=size_km, save_fig=True, show_fig=True)
     # Run paper parameters
     # run_paper_parameters()
     # plot_results()
     # run_gurobi()
     # plot_results(pattern="gurobi", method_name="Gurobi")
-    from experiments.gurobi_sc2_performance_analysis import benchmark_gurobi
+    # from experiments.gurobi_sc2_performance_analysis import benchmark_gurobi
