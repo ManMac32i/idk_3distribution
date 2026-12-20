@@ -19,6 +19,19 @@ class Problem3(Problem):
     def __init__(self, instance, include_tare, include_build):
         super().__init__(instance, include_tare, include_build)
 
+    def load_candidates(self, candidates_coords_fpath):
+        """Load a candidates file (rows x_hm,y_hm) and check that its row 0 is the depot of this instance.
+
+        Every scenario 3 function treats row 0 as the depot: a file made for another instance
+        would give wrong results without any error, so it is refused here.
+        """
+        candidates_coords = np.loadtxt(candidates_coords_fpath, delimiter=",", ndmin=2)
+        if not np.allclose(candidates_coords[0], self.coords_hm[0]):
+            raise ValueError(f"row 0 of {candidates_coords_fpath} is {candidates_coords[0].tolist()}, "
+                             f"but the depot of instance {self.instance} is {self.coords_hm[0].tolist()}: "
+                             f"the candidates file must start with the depot of the same instance")
+        return candidates_coords
+
     def plot_candidates(self,
                         candidates,
                         method_name,
@@ -168,9 +181,10 @@ class Problem3(Problem):
                               verbose=False,
                               test_mode=True
                               ):
-        candidates_coords = np.loadtxt(candidates_coords_fpath, delimiter=",")
+        candidates_coords = self.load_candidates(candidates_coords_fpath)
         assigned_refrigerators, refrigerators_demand = assign_closest_refrigerator(self, candidates_coords)
-        truck_routing_sol = apply_clarke_wright_modified(candidates_coords, refrigerators_demand, self.capacity)
+        truck_routing_sol = apply_clarke_wright_modified(candidates_coords, refrigerators_demand, self.capacity,
+                                                         self.include_tare, self.include_build)
 
         meta = {"candidates_refrigerators_fpath": candidates_coords_fpath,
                 "objective_value": calculate_emissions(self, candidates_coords, assigned_refrigerators, truck_routing_sol)
@@ -272,7 +286,7 @@ class Problem3(Problem):
         meta, assigned, df = read_solution(csv_path)
         if "candidates_refrigerators_fpath" not in meta:
             raise ValueError(f"{csv_path} has no '# candidates_refrigerators_fpath: ...' metadata line")
-        candidates = np.loadtxt(meta["candidates_refrigerators_fpath"], delimiter=",", ndmin=2)
+        candidates = self.load_candidates(meta["candidates_refrigerators_fpath"])
 
         # refrigerator of each client and vehicle used to reach it
         client_coords = self.coords_hm[1:]

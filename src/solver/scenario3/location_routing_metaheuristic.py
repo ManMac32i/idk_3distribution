@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial.distance import cdist
 from itertools import product
 
-from src.helpers import HM_PER_KM, FRIDGE_EMISIONS, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP
+from src.helpers import HM_PER_KM, FRIDGE_EMISIONS, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP, CAPACITIES
 from src.helpers.co2_calculation import get_co2, get_co2_roundtrip
 
 
@@ -45,19 +45,21 @@ def calculate_emissions(problem: "Problem3",
     clients_using_car = np.argwhere((client_distance_assigned_refrigerators > BIKE_MAX_ROUND_TRIP / 2) | (client_demands > BIKE_MAX_DEMAND)).flatten()
     distances_by_car = client_distance_assigned_refrigerators[clients_using_car]
     demands_by_car = client_demands[clients_using_car]
-    car_emissions = sum(get_co2_roundtrip(distances_by_car[i],
-                                          demands_by_car[i],
-                                          vehicle="car",
-                                          include_tare=False,
-                                          include_build=False)
+    trips_by_car = np.ceil(demands_by_car / CAPACITIES['car'])
+    # building emissions are defined only for the truck (VEHICLE_LIFESPAN), so the car never includes them
+    car_emissions = sum(trips_by_car[i] * get_co2_roundtrip(distances_by_car[i],
+                                                             demands_by_car[i] / trips_by_car[i],
+                                                             vehicle="car",
+                                                             include_tare=problem.include_tare,
+                                                             include_build=False)
                         for i in range(len(demands_by_car)))
 
     refr_distance_matrix = cdist(candidates_coords, candidates_coords) / HM_PER_KM
     truck_emissions = sum(get_co2(refr_distance_matrix[int(i),int(j)],
                                   q,
                                   vehicle="truck",
-                                  include_tare=True,
-                                  include_build=True)
+                                  include_tare=problem.include_tare,
+                                  include_build=problem.include_build)
                           for i,j,q in routing_solution)
 
     # Note: for now considering all deliveries done in one day!
@@ -115,14 +117,28 @@ def get_flower_routes(refrigerators_demand: np.ndarray):
     assigned_refrigerators_unique = [int(r) for r in np.nonzero(refrigerators_demand)[0] if r != 0]
     assigned_refrigerators_demands = list(refrigerators_demand[assigned_refrigerators_unique])
 
-    routes = [[0, assigned_refrigerators_unique[i], 0] for i in range(len(assigned_refrigerators_unique))]
+    # a route is the list of the refrigerators it visits, without the depot: [5] is depot -> 5 -> depot
+    routes = [[assigned_refrigerators_unique[i]] for i in range(len(assigned_refrigerators_unique))]
     qties = [[assigned_refrigerators_demands[i], 0] for i in range(len(assigned_refrigerators_unique))]
 
     return routes, qties
 
+def get_route_ends(routes):
+    """
+    Given:
+    - routes: list of routes (lists of refrigerators without the depot); a route emptied by a merge is []
+    Return:
+    - route_starting_with: dict first refrigerator (head) -> route label
+    - route_ending_with: dict last refrigerator (tail) -> route label
+    """
+    route_starting_with = {route[0]: label for label, route in enumerate(routes) if route}
+    route_ending_with = {route[-1]: label for label, route in enumerate(routes) if route}
+    return route_starting_with, route_ending_with
+
 def get_route_plot_format(routes, qties):
     out = []
     for route, route_qties in zip(routes, qties):
+        route = [0] + route + [0]  # the truck leaves from and comes back to the depot
         for i, arrival_point in enumerate(route[1:]):
             departure_point = route[i]
             qty = route_qties[i]
@@ -142,143 +158,127 @@ def get_truck_emissions(candidates_coords, route, qties):
                           for distance, qty in zip(arcs_length, qties))
     return emissions
 
-def apply_clarke_wright_modified(candidates_coords, refrigerators_demand, truck_capacity):
+def apply_clarke_wright_modified(candidates_coords,
+                                 refrigerators_demand,
+                                 truck_capacity,
+                                 include_tare,
+                                 include_build):
     flower_routes, flower_qties = get_flower_routes(refrigerators_demand)
     if not flower_routes:  # every client goes to the depot: no truck route
         return np.empty((0, 3))
-    (route_demands,
-     route_heads,
-     route_tails,
-     route_lengths,
-     depot_head_distances,
-     depot_tail_distances,
-     tail_head_distances) = get_flower_info(candidates_coords, flower_routes, refrigerators_demand)
+    # km between every pair of candidates, computed once (row/column 0 = depot)
+    distance_matrix = cdist(candidates_coords, candidates_coords) / HM_PER_KM
+    route_demands, route_lengths = get_flower_info(distance_matrix, flower_routes, refrigerators_demand)
 
     savings = get_flower_savings(flower_routes,
                                  route_demands,
                                  route_lengths,
-                                 depot_head_distances,
-                                 depot_tail_distances,
-                                 tail_head_distances,
-                                 truck_capacity)
+                                 distance_matrix,
+                                 truck_capacity,
+                                 include_tare,
+                                 include_build)
 
     labels_sort_decreasing = savings[:, 2].argsort(descending=True)
-    ind_to_drop = []
     savings_to_skip = set()
     for l in labels_sort_decreasing:
         if l in savings_to_skip:
             continue
         tail, head, saving = savings[l]
-        tail_route_label = np.argwhere(route_tails == tail)[0, 0]
-        head_route_label = np.argwhere(route_heads == head)[0, 0]
-        ind_to_drop.append(head_route_label)
+        tail, head = int(tail), int(head)
+        route_starting_with, route_ending_with = get_route_ends(flower_routes)
+        tail_route_label = route_ending_with[tail]
+        head_route_label = route_starting_with[head]
 
-        flower_routes[tail_route_label] = flower_routes[tail_route_label][:-1] + flower_routes[head_route_label][1:]
+        flower_routes[tail_route_label] = flower_routes[tail_route_label] + flower_routes[head_route_label]
         flower_qties[tail_route_label] = list(np.array(flower_qties[tail_route_label][:-1] + route_demands[head_route_label])) + flower_qties[head_route_label]
         route_demands[tail_route_label] += route_demands[head_route_label]
-        route_tails[tail_route_label] = route_tails[head_route_label]
+        # the arcs tail -> depot and depot -> head are replaced by the arc tail -> head
         route_lengths[tail_route_label] += (route_lengths[head_route_label] -
-                                            depot_head_distances[head_route_label] -
-                                            depot_tail_distances[tail_route_label] +
-                                            tail_head_distances[tail_route_label,head_route_label]
+                                            distance_matrix[0, head] -
+                                            distance_matrix[0, tail] +
+                                            distance_matrix[tail, head]
                                             )
-        # the merged route now ends where the head route ended: update the distances that depend
-        # on its tail (only after the length update above, which needs the old ones)
-        depot_tail_distances[tail_route_label] = depot_tail_distances[head_route_label]
-        tail_head_distances[tail_route_label, :] = tail_head_distances[head_route_label, :]
-        # the head route no longer exists: it must not be found by np.argwhere(route_heads/route_tails == ...)
-        route_heads[head_route_label] = -1
-        route_tails[head_route_label] = -1
+        # the head route is now part of the tail route: empty it, so that get_route_ends no longer finds it
+        flower_routes[head_route_label] = []
 
         savings, new_savings_to_skip = update_savings(l,
-                                                      int(tail),
-                                                      int(head),
+                                                      tail,
+                                                      head,
                                                       tail_route_label,
-                                                      head_route_label,
                                                       savings,
+                                                      flower_routes,
                                                       route_demands,
-                                                      route_heads,
-                                                      route_tails,
                                                       route_lengths,
-                                                      depot_head_distances,
-                                                      depot_tail_distances,
-                                                      tail_head_distances,
-                                                      truck_capacity)
+                                                      distance_matrix,
+                                                      truck_capacity,
+                                                      include_tare,
+                                                      include_build)
         savings_to_skip = savings_to_skip | new_savings_to_skip
 
-    to_drop = set(ind_to_drop)
-    routes = [r for i, r in enumerate(flower_routes) if i not in to_drop]
-    qties = [q for i, q in enumerate(flower_qties) if i not in to_drop]
+    # keep only the routes not emptied by a merge
+    qties = [q for r, q in zip(flower_routes, flower_qties) if r]
+    routes = [r for r in flower_routes if r]
 
     out = get_route_plot_format(routes, qties)
     return out
 
 
-def get_flower_info(candidates_coords, flower_routes, refrigerators_demand):
+def get_flower_info(distance_matrix, flower_routes, refrigerators_demand):
     route_demands = []
-    route_heads = []
-    route_tails = []
     route_lengths = []
 
     for route in flower_routes:
-        route_demands.append(np.sum(refrigerators_demand[route[1:-1]]))
-        route_heads.append(route[1])
-        route_tails.append(route[-2])
-        route_lengths.append(np.sum(np.linalg.norm(candidates_coords[route[:-1], :] - candidates_coords[route[1:], :], axis=1)) / HM_PER_KM)
+        route_demands.append(np.sum(refrigerators_demand[route]))
+        full_route = [0] + route + [0]  # with the depot at both ends
+        route_lengths.append(np.sum(distance_matrix[full_route[:-1], full_route[1:]]))
 
     route_demands = np.asarray(route_demands)
-    route_heads = np.asarray(route_heads)
-    route_tails = np.asarray(route_tails)
     route_lengths = np.asarray(route_lengths)
 
-    depot_head_distances = np.linalg.norm([candidates_coords[0]] - candidates_coords[route_heads], axis=1) / HM_PER_KM
-    depot_tail_distances = np.linalg.norm([candidates_coords[0]] - candidates_coords[route_tails], axis=1) / HM_PER_KM
-    tail_head_distances = cdist(candidates_coords[route_tails], candidates_coords[route_heads]) / HM_PER_KM
-
-    return (route_demands,
-            route_heads,
-            route_tails,
-            route_lengths,
-            depot_head_distances,
-            depot_tail_distances,
-            tail_head_distances)
+    return route_demands, route_lengths
 
 def compute_route_saving(depot_head_distance,
                          depot_tail_distance,
                          tail_head_distance,
                          route_demand,
-                         route_length):
+                         route_length,
+                         include_tare,
+                         include_build):
     def get_co2_truck(distance, qty, include_tare, include_build):
         return get_co2(distance, qty, "truck", include_tare, include_build)
 
-    return (get_co2_truck(depot_head_distance, route_demand, include_tare=True, include_build=True) +
-            get_co2_truck(depot_tail_distance, 0, include_tare=True, include_build=True) +
+    # arcs added or removed by the merge: whole cost (load + tare and building if the problem includes them)
+    # extra load carried on the arcs of the tail route: load only (tare and building are already counted)
+    return (get_co2_truck(depot_head_distance, route_demand, include_tare, include_build) +
+            get_co2_truck(depot_tail_distance, 0, include_tare, include_build) +
             get_co2_truck(depot_tail_distance, route_demand, include_tare=False, include_build=False) -
-            get_co2_truck(tail_head_distance, route_demand, include_tare=True, include_build=True) -
+            get_co2_truck(tail_head_distance, route_demand, include_tare, include_build) -
             get_co2_truck(route_length, route_demand, include_tare=False, include_build=False)
             )
 
 def get_flower_savings(flower_routes,
                        route_demands,
                        route_lengths,
-                       depot_head_distances,
-                       depot_tail_distances,
-                       tail_head_distance,
-                       truck_capacity):
+                       distance_matrix,
+                       truck_capacity,
+                       include_tare,
+                       include_build):
 
     n_routes = len(flower_routes)
     savings = []
     for tail_route_label, head_route_label in product(range(n_routes), range(n_routes)):
-        tail = flower_routes[tail_route_label][-2]
-        head = flower_routes[head_route_label][1]
+        tail = flower_routes[tail_route_label][-1]
+        head = flower_routes[head_route_label][0]
         if tail_route_label == head_route_label or route_demands[tail_route_label] + route_demands[head_route_label] > truck_capacity:
             continue
         else:
-            saving = compute_route_saving(depot_head_distances[head_route_label],
-                                          depot_tail_distances[tail_route_label],
-                                          tail_head_distance[tail_route_label, head_route_label],
+            saving = compute_route_saving(distance_matrix[0, head],
+                                          distance_matrix[0, tail],
+                                          distance_matrix[tail, head],
                                           route_demands[head_route_label],
-                                          route_lengths[tail_route_label])
+                                          route_lengths[tail_route_label],
+                                          include_tare,
+                                          include_build)
             if saving > 0:
                 savings.append([tail, head, saving])
 
@@ -288,46 +288,48 @@ def update_savings(label,
                    tail,
                    head,
                    tail_route_label,
-                   head_route_label,
                    savings,
+                   routes,
                    route_demands,
-                   route_heads,
-                   route_tails,
                    route_lengths,
-                   depot_head_distances,
-                   depot_tail_distances,
-                   tail_head_distance,
-                   truck_capacity):
+                   distance_matrix,
+                   truck_capacity,
+                   include_tare,
+                   include_build):
     savings_to_skip = set(np.flatnonzero(savings[:, 0] == tail)) | set(np.flatnonzero(savings[:, 1] == head))
 
-    # the merged route is tail_route_label (head_route_label has been invalidated): its tail is the old tail of the head route
-    merge_tail_r_ind = np.argwhere(savings[:, 0] == route_tails[tail_route_label]).flatten()
-    merge_head_s_ind = np.argwhere(savings[:, 1] == route_heads[tail_route_label]).flatten()
-    merge_indices = np.concatenate((merge_tail_r_ind, merge_head_s_ind))
-    merge_tails = np.concatenate((np.full(len(merge_tail_r_ind), route_tails[tail_route_label]), savings[merge_head_s_ind, 0]))
-    merge_heads = np.concatenate((savings[merge_tail_r_ind, 1], np.full(len(merge_head_s_ind), route_heads[tail_route_label])))
+    # the merged route is tail_route_label (the head route has been emptied)
+    merged_route_head = routes[tail_route_label][0]
+    merged_route_tail = routes[tail_route_label][-1]
+    merge_tail_r_ind = np.argwhere(savings[:, 0] == merged_route_tail).flatten()
+    merge_head_s_ind = np.argwhere(savings[:, 1] == merged_route_head).flatten()
+    saving_update_ind = np.concatenate((merge_tail_r_ind, merge_head_s_ind))
+    to_update_tails = np.concatenate((np.full(len(merge_tail_r_ind), merged_route_tail), savings[merge_head_s_ind, 0]))
+    to_update_heads = np.concatenate((savings[merge_tail_r_ind, 1], np.full(len(merge_head_s_ind), merged_route_head)))
 
-    for merge_ind, tail_tmp, head_tmp in zip(merge_indices, merge_tails, merge_heads):
-        tail_routes = np.flatnonzero(route_tails == tail_tmp)
-        head_routes = np.flatnonzero(route_heads == head_tmp)
+    route_starting_with, route_ending_with = get_route_ends(routes)
+    for update_ind, update_tail, update_head in zip(saving_update_ind, to_update_tails, to_update_heads):
+        update_tail, update_head = int(update_tail), int(update_head)
+        tail_route_label_tmp = route_ending_with.get(update_tail)
+        head_route_label_tmp = route_starting_with.get(update_head)
         # old saving whose tail or head is no longer an end of a route (merged before): it can't be used anymore
-        if len(tail_routes) == 0 or len(head_routes) == 0:
-            savings_to_skip.add(int(merge_ind))
+        if tail_route_label_tmp is None or head_route_label_tmp is None:
+            savings_to_skip.add(int(update_ind))
             continue
-        tail_route_label_tmp = tail_routes[0]
-        head_route_label_tmp = head_routes[0]
         if tail_route_label_tmp == head_route_label_tmp or route_demands[tail_route_label_tmp] + route_demands[head_route_label_tmp] > truck_capacity:
-            savings_to_skip.add(int(merge_ind))
+            savings_to_skip.add(int(update_ind))
             continue
-        saving_tmp = compute_route_saving(depot_head_distances[head_route_label_tmp],
-                                          depot_tail_distances[tail_route_label_tmp],
-                                          tail_head_distance[tail_route_label_tmp, head_route_label_tmp],
+        saving_tmp = compute_route_saving(distance_matrix[0, update_head],
+                                          distance_matrix[0, update_tail],
+                                          distance_matrix[update_tail, update_head],
                                           route_demands[head_route_label_tmp],
-                                          route_lengths[tail_route_label_tmp])
+                                          route_lengths[tail_route_label_tmp],
+                                          include_tare,
+                                          include_build)
         if saving_tmp > 0:
-            savings[merge_ind] = [tail_tmp, head_tmp, saving_tmp]
+            savings[update_ind] = [update_tail, update_head, saving_tmp]
         else:
-            savings_to_skip.add(int(merge_ind))
+            savings_to_skip.add(int(update_ind))
 
     return savings, savings_to_skip
 
@@ -341,4 +343,7 @@ if __name__ == "__main__":
 
     assigned_refrigerators, refrigerators_demand = assign_closest_refrigerator(problem, candidates_coords)
 
-    truck_routing_solution = apply_clarke_wright_modified(candidates_coords, refrigerators_demand, truck_capacity=problem.capacity)
+    truck_routing_solution = apply_clarke_wright_modified(candidates_coords, refrigerators_demand,
+                                                          truck_capacity=problem.capacity,
+                                                          include_tare=problem.include_tare,
+                                                          include_build=problem.include_build)
