@@ -30,7 +30,7 @@ BUILDING_EMISIONS = {
 # vehicle weights in kg 
 # Todo: check values!!
 VEHICLE_WEIGHTS = {
-    "truck": 10000,
+    "truck": 100,
     "car": 2000,
     "bike": 20
     }
