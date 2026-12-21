@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 from collections import defaultdict
 
 from ..problem import Problem
-from .scenario3 import apply_clarke_wright_modified, assign_closest_refrigerator, calculate_emissions
+from .scenario3 import apply_clarke_wright_modified, assign_closest_refrigerator, calculate_emissions, get_arcs_from_routes
 from ..helpers.configuration import RESULTS_FOLDERS, HM_PER_KM, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP
 
 
@@ -183,20 +183,25 @@ class Problem3(Problem):
                               ):
         candidates_coords = self.load_candidates(candidates_coords_fpath)
         assigned_refrigerators, refrigerators_demand = assign_closest_refrigerator(self, candidates_coords)
-        truck_routing_sol = apply_clarke_wright_modified(candidates_coords, refrigerators_demand, self.capacity,
-                                                         self.include_tare, self.include_build)
+        truck_routes, truck_qties = apply_clarke_wright_modified(candidates_coords, refrigerators_demand, self.capacity,
+                                                                  self.include_tare, self.include_build)
 
         meta = {"candidates_refrigerators_fpath": candidates_coords_fpath,
-                "objective_value": calculate_emissions(self, candidates_coords, assigned_refrigerators, truck_routing_sol)
+                "objective_value": calculate_emissions(self,
+                                                       candidates_coords,
+                                                       assigned_refrigerators,
+                                                       refrigerators_demand,
+                                                       truck_routes)
                 }
+        solution_arcs_format = get_arcs_from_routes(truck_routes, truck_qties)
 
         if save_results:
-            path = self.save_solution_csv(truck_routing_sol, assigned_refrigerators, meta, results_fname_prefix, test_mode)
+            path = self.save_solution_csv(solution_arcs_format, assigned_refrigerators, meta, results_fname_prefix, test_mode)
             if verbose:
                 print(f"Results saved to {path}")
 
         return {
-            "truck_routing_solution": truck_routing_sol,
+            "truck_routing_solution": solution_arcs_format,
             "assigned_refrigerators": assigned_refrigerators,
             "objective_value": meta["objective_value"],
             "filepath": path if save_results else None

@@ -23,13 +23,15 @@ def solve_location_routing_metaheuristic(problem, candidates):
 def calculate_emissions(problem: "Problem3",
                         candidates_coords: np.ndarray,
                         assigned_refrigerators: np.ndarray,
-                        routing_solution: np.ndarray):
+                        refrigerators_demand: np.ndarray,
+                        routes: list):
     """
     Given:
     - a scenario3 instance
     - a 2d array of potential refrigerator coordinates
     - a 1d array of length n_clients with the assigned refrigerator label for each client
-    - a routing solution for the truck, with columns i, j, q
+    - a 1d array of length of refrigerator labels with their corresponding demand
+    - a routing solution for the truck, in the form of list[lists of refrigerator labels]
     Return total CO2 emissions (routing car + routing truck + building truck + refrigerators)
     given
     """
@@ -54,13 +56,14 @@ def calculate_emissions(problem: "Problem3",
                                                              include_build=False)
                         for i in range(len(demands_by_car)))
 
+    # truck: same cost definition (route_co2) used by Clarke and Wright to choose the routes
     refr_distance_matrix = cdist(candidates_coords, candidates_coords) / HM_PER_KM
-    truck_emissions = sum(get_co2(refr_distance_matrix[int(i),int(j)],
-                                  q,
-                                  vehicle="truck",
-                                  include_tare=problem.include_tare,
-                                  include_build=problem.include_build)
-                          for i,j,q in routing_solution)
+    truck_emissions = sum(route_co2(route,
+                                    refrigerators_demand,
+                                    refr_distance_matrix,
+                                    include_tare=problem.include_tare,
+                                    include_build=problem.include_build)
+                          for route in routes)
 
     # Note: for now considering all deliveries done in one day!
     # Todo: add day parameter
@@ -123,28 +126,22 @@ def get_flower_routes(refrigerators_demand: np.ndarray):
 
     return routes, qties
 
-def get_route_plot_format(routes, qties):
-    out = []
-    for route, route_qties in zip(routes, qties):
-        route = [0] + route + [0]  # the truck leaves from and comes back to the depot
-        for i, arrival_point in enumerate(route[1:]):
-            departure_point = route[i]
-            qty = route_qties[i]
-            out.append([departure_point, arrival_point, qty])
-    out = np.asarray(out)
-    return out
-
-def get_truck_emissions(candidates_coords, route, qties):
-    departure_points = candidates_coords[route[:-1]]
-    arrival_points = candidates_coords[route[1:]]
-    arcs_length = np.linalg.norm(departure_points - arrival_points, axis=1) / HM_PER_KM
-    emissions = sum(get_co2(distance,
-                            qty,
-                            vehicle="truck",
-                            include_tare=True,
-                            include_build=True)
-                          for distance, qty in zip(arcs_length, qties))
-    return emissions
+def route_co2(route, refrigerators_demand, distance_matrix, include_tare, include_build):
+    """
+    g of CO2 of one truck route: the single definition of the truck cost, used by Clarke and Wright
+    (savings) and by calculate_emissions.
+    Given:
+    - route: list of the refrigerators visited, without the depot (e.g. [5, 2, 9])
+    - refrigerators_demand: 1d array of length candidates_coords, with the demand (kg) of each refrigerator
+    - distance_matrix: km between every pair of candidates (row/column 0 = depot)
+    The truck leaves the depot with the demand of every refrigerator of the route, unloads the demand of each
+    refrigerator when it reaches it and comes back to the depot empty.
+    """
+    full_route = [0] + route + [0]
+    # load on each arc = demand of the refrigerators still to visit (0 on the way back to the depot)
+    loads = np.append(np.cumsum(refrigerators_demand[route][::-1])[::-1], 0)
+    return sum(get_co2(distance_matrix[departure, arrival], load, "truck", include_tare, include_build)
+               for departure, arrival, load in zip(full_route[:-1], full_route[1:], loads))
 
 def apply_clarke_wright_modified(candidates_coords,
                                  refrigerators_demand,
@@ -153,15 +150,25 @@ def apply_clarke_wright_modified(candidates_coords,
                                  include_build):
     routes, qties = get_flower_routes(refrigerators_demand)
     if not routes:  # every client goes to the depot: no truck route
-        return np.empty((0, 3))
+        return [], []
     # km between every pair of candidates, computed once (row/column 0 = depot)
     distance_matrix = cdist(candidates_coords, candidates_coords) / HM_PER_KM
-    route_demands, route_lengths = get_flower_info(distance_matrix, routes, refrigerators_demand)
+
+    route_demands = []
+    route_co2s = []
+
+    for route in routes:
+        route_demands.append(np.sum(refrigerators_demand[route]))
+        route_co2s.append(route_co2(route, refrigerators_demand, distance_matrix, include_tare, include_build))
+
+    route_demands = np.asarray(route_demands)
+    route_co2s = np.asarray(route_co2s)
 
     # savings[i, j] = saving of appending route j after route i (-inf if the merge is not allowed)
     savings = get_flower_savings(routes,
                                  route_demands,
-                                 route_lengths,
+                                 route_co2s,
+                                 refrigerators_demand,
                                  distance_matrix,
                                  truck_capacity,
                                  include_tare,
@@ -172,29 +179,24 @@ def apply_clarke_wright_modified(candidates_coords,
         tail_route_label, head_route_label = map(int, np.unravel_index(np.argmax(savings), savings.shape))
         if savings[tail_route_label, head_route_label] <= 0:  # no merge reduces the emissions anymore
             break
-        tail = routes[tail_route_label][-1]
-        head = routes[head_route_label][0]
 
         routes[tail_route_label] = routes[tail_route_label] + routes[head_route_label]
         qties[tail_route_label] = list(np.array(qties[tail_route_label][:-1] + route_demands[head_route_label])) + qties[head_route_label]
         route_demands[tail_route_label] += route_demands[head_route_label]
-        # the arcs tail -> depot and depot -> head are replaced by the arc tail -> head
-        route_lengths[tail_route_label] += (route_lengths[head_route_label] -
-                                            distance_matrix[0, head] -
-                                            distance_matrix[0, tail] +
-                                            distance_matrix[tail, head]
-                                            )
+        route_co2s[tail_route_label] = route_co2(routes[tail_route_label], refrigerators_demand, distance_matrix,
+                                                 include_tare, include_build)
         # the head route is now part of the tail route: it can't be merged anymore
         routes[head_route_label] = []
         savings[head_route_label, :] = -np.inf
         savings[:, head_route_label] = -np.inf
 
-        # the merged route has a new tail, demand and length: recompute its row and column
+        # the merged route has a new tail, demand and CO2: recompute its row and column
         update_savings(tail_route_label,
                        savings,
                        routes,
                        route_demands,
-                       route_lengths,
+                       route_co2s,
+                       refrigerators_demand,
                        distance_matrix,
                        truck_capacity,
                        include_tare,
@@ -204,54 +206,21 @@ def apply_clarke_wright_modified(candidates_coords,
     qties = [q for r, q in zip(routes, qties) if r]
     routes = [r for r in routes if r]
 
-    out = get_route_plot_format(routes, qties)
-    return out
-
-
-def get_flower_info(distance_matrix, flower_routes, refrigerators_demand):
-    route_demands = []
-    route_lengths = []
-
-    for route in flower_routes:
-        route_demands.append(np.sum(refrigerators_demand[route]))
-        full_route = [0] + route + [0]  # with the depot at both ends
-        route_lengths.append(np.sum(distance_matrix[full_route[:-1], full_route[1:]]))
-
-    route_demands = np.asarray(route_demands)
-    route_lengths = np.asarray(route_lengths)
-
-    return route_demands, route_lengths
-
-def compute_route_saving(depot_head_distance,
-                         depot_tail_distance,
-                         tail_head_distance,
-                         route_demand,
-                         route_length,
-                         include_tare,
-                         include_build):
-    def get_co2_truck(distance, qty, include_tare, include_build):
-        return get_co2(distance, qty, "truck", include_tare, include_build)
-
-    # arcs added or removed by the merge: whole cost (load + tare and building if the problem includes them)
-    # extra load carried on the arcs of the tail route: load only (tare and building are already counted)
-    return (get_co2_truck(depot_head_distance, route_demand, include_tare, include_build) +
-            get_co2_truck(depot_tail_distance, 0, include_tare, include_build) +
-            get_co2_truck(depot_tail_distance, route_demand, include_tare=False, include_build=False) -
-            get_co2_truck(tail_head_distance, route_demand, include_tare, include_build) -
-            get_co2_truck(route_length, route_demand, include_tare=False, include_build=False)
-            )
+    return routes, qties
 
 def get_merge_saving(tail_route_label,
                      head_route_label,
                      routes,
                      route_demands,
-                     route_lengths,
+                     route_co2s,
+                     refrigerators_demand,
                      distance_matrix,
                      truck_capacity,
                      include_tare,
                      include_build):
     """
-    Saving (g of CO2) of appending route head_route_label after route tail_route_label.
+    Saving (g of CO2) of appending route head_route_label after route tail_route_label:
+    CO2 of the two routes minus CO2 of the merged route.
     -inf if the merge is not allowed: same route, route emptied by a previous merge, or truck capacity exceeded.
     """
     if (tail_route_label == head_route_label
@@ -259,19 +228,14 @@ def get_merge_saving(tail_route_label,
             or not routes[head_route_label]
             or route_demands[tail_route_label] + route_demands[head_route_label] > truck_capacity):
         return -np.inf
-    tail = routes[tail_route_label][-1]
-    head = routes[head_route_label][0]
-    return compute_route_saving(distance_matrix[0, head],
-                                distance_matrix[0, tail],
-                                distance_matrix[tail, head],
-                                route_demands[head_route_label],
-                                route_lengths[tail_route_label],
-                                include_tare,
-                                include_build)
+    merged_route = routes[tail_route_label] + routes[head_route_label]
+    return (route_co2s[tail_route_label] + route_co2s[head_route_label] -
+            route_co2(merged_route, refrigerators_demand, distance_matrix, include_tare, include_build))
 
 def get_flower_savings(flower_routes,
                        route_demands,
-                       route_lengths,
+                       route_co2s,
+                       refrigerators_demand,
                        distance_matrix,
                        truck_capacity,
                        include_tare,
@@ -284,7 +248,8 @@ def get_flower_savings(flower_routes,
                                                                        head_route_label,
                                                                        flower_routes,
                                                                        route_demands,
-                                                                       route_lengths,
+                                                                       route_co2s,
+                                                                       refrigerators_demand,
                                                                        distance_matrix,
                                                                        truck_capacity,
                                                                        include_tare,
@@ -295,7 +260,8 @@ def update_savings(merged_route_label,
                    savings,
                    routes,
                    route_demands,
-                   route_lengths,
+                   route_co2s,
+                   refrigerators_demand,
                    distance_matrix,
                    truck_capacity,
                    include_tare,
@@ -309,7 +275,8 @@ def update_savings(merged_route_label,
                                                                           other_route_label,
                                                                           routes,
                                                                           route_demands,
-                                                                          route_lengths,
+                                                                          route_co2s,
+                                                                          refrigerators_demand,
                                                                           distance_matrix,
                                                                           truck_capacity,
                                                                           include_tare,
@@ -318,11 +285,23 @@ def update_savings(merged_route_label,
                                                                           merged_route_label,
                                                                           routes,
                                                                           route_demands,
-                                                                          route_lengths,
+                                                                          route_co2s,
+                                                                          refrigerators_demand,
                                                                           distance_matrix,
                                                                           truck_capacity,
                                                                           include_tare,
                                                                           include_build)
+
+def get_arcs_from_routes(routes, qties):
+    out = []
+    for route, route_qties in zip(routes, qties):
+        route = [0] + route + [0]  # the truck leaves from and comes back to the depot
+        for i, arrival_point in enumerate(route[1:]):
+            departure_point = route[i]
+            qty = route_qties[i]
+            out.append([departure_point, arrival_point, qty])
+    out = np.asarray(out)
+    return out
 
 if __name__ == "__main__":
     # run from the repository root with: python -m src.solver.scenario3.location_routing_metaheuristic
