@@ -8,18 +8,6 @@ from src.helpers import HM_PER_KM, FRIDGE_EMISIONS, BIKE_MAX_DEMAND, BIKE_MAX_RO
 from src.helpers.co2_calculation import get_co2, get_co2_roundtrip
 
 
-def solve_location_routing_metaheuristic(problem, candidates):
-    """Open refrigerators among the candidates and route the trucks (metaheuristic).
-
-    Args:
-        problem: Problem3 instance.
-        candidates: numpy array (k, 2) of candidate sites in hm (from candidates_grid or candidates_kmeans).
-
-    Returns:
-        (solution | None, meta dict), like the other solution methods.
-    """
-    raise NotImplementedError
-
 def calculate_emissions(problem: "Problem3",
                         candidates_coords: np.ndarray,
                         assigned_refrigerators: np.ndarray,
