@@ -5,4 +5,5 @@ from .conic_gurobi import solve_conic
 from .candidates_kmeans import kmeans_candidates
 from .candidates_grid import grid_candidates
 from .location_routing_gurobi import solve_location_routing_gurobi
-from .location_routing_metaheuristic import solve_location_routing_metaheuristic
+from .location_routing_metaheuristic import (assign_closest_refrigerator, apply_clarke_wright_modified,
+                                             calculate_emissions, get_arcs_from_routes)

@@ -1,8 +1,9 @@
 import os
 import time
 import pandas as pd
+import numpy as np
 
-from src import Problem1, Problem2
+from src import Problem1, Problem2, Problem3
 from experiments import benchmark_gurobi
 
 def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
@@ -65,8 +66,10 @@ def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
         errors_df.to_csv(f'{results_dir}/problem2_errors_gurobi_{gurobi_time_limit}.csv', index=False)
 
 if __name__ == '__main__':
-    test_mode = True # Set to True to save results locally, False to save in the shared "results" folder
-    instances = list(range(1, 4))
-
-    p2 = Problem2(instance=instances[2], include_tare=True, include_build=False)
-    p2.solve_gurobi(time_limit=120, gap_limit=1e-4, results_fname_prefix='gurobi_test', add_optional_cuts=False)
+    from src.helpers.data_getter import INSTANCES_DIR
+    instances = [11, 12]
+    for instance in instances:
+        candidates_coords_fpath = INSTANCES_DIR / "candidates" / f"{instance}_grid10.csv"
+        p = Problem3(instance=instance, include_tare=True, include_build=False)
+        sol = p.get_clarke_wright_sol(candidates_coords_fpath, save_results=True, test_mode=True)
+        p.plot_trips_scenario3(sol['filepath'], solution_method='clarke_wright', save_fig=True, show_fig=True)
