@@ -8,6 +8,31 @@ from src.helpers import HM_PER_KM, FRIDGE_EMISIONS, BIKE_MAX_DEMAND, BIKE_MAX_RO
 from src.helpers.co2_calculation import get_co2, get_co2_roundtrip
 
 
+def clients_co2(problem: "Problem3",
+                candidates_coords: np.ndarray,
+                assigned_refrigerators: np.ndarray):
+    """g of CO2 of the clients that go to their refrigerator by car (0 by bike)."""
+    if candidates_coords is None or assigned_refrigerators is None:
+        raise ValueError("invalid solution!")
+
+    client_coords = problem.coords_hm[1:]
+    client_demands = problem.demands_kg[1:]
+
+    clients_refrigerator_distances = cdist(client_coords, candidates_coords) / HM_PER_KM # matrix n_clients x n_possible_refrigerators
+    client_distance_assigned_refrigerators = clients_refrigerator_distances[np.arange(len(client_coords)), assigned_refrigerators]
+
+    clients_using_car = np.argwhere((client_distance_assigned_refrigerators > BIKE_MAX_ROUND_TRIP / 2) | (client_demands > BIKE_MAX_DEMAND)).flatten()
+    distances_by_car = client_distance_assigned_refrigerators[clients_using_car]
+    demands_by_car = client_demands[clients_using_car]
+    trips_by_car = np.ceil(demands_by_car / CAPACITIES['car'])
+    # building emissions are defined only for the truck (VEHICLE_LIFESPAN), so the car never includes them
+    return sum(trips_by_car[i] * get_co2_roundtrip(distances_by_car[i],
+                                                    demands_by_car[i] / trips_by_car[i],
+                                                    vehicle="car",
+                                                    include_tare=problem.include_tare,
+                                                    include_build=False)
+               for i in range(len(demands_by_car)))
+
 def calculate_emissions(problem: "Problem3",
                         candidates_coords: np.ndarray,
                         assigned_refrigerators: np.ndarray,
@@ -23,26 +48,7 @@ def calculate_emissions(problem: "Problem3",
     Return total CO2 emissions (routing car + routing truck + building truck + refrigerators)
     given
     """
-    if candidates_coords is None or assigned_refrigerators is None:
-        raise ValueError("invalid solution!")
-
-    client_coords = problem.coords_hm[1:]
-    client_demands = problem.demands_kg[1:]
-
-    clients_refrigerator_distances = cdist(client_coords, candidates_coords) / HM_PER_KM # matrix n_clients x n_possible_refrigerators
-    client_distance_assigned_refrigerators = clients_refrigerator_distances[np.arange(len(client_coords)), assigned_refrigerators]
-
-    clients_using_car = np.argwhere((client_distance_assigned_refrigerators > BIKE_MAX_ROUND_TRIP / 2) | (client_demands > BIKE_MAX_DEMAND)).flatten()
-    distances_by_car = client_distance_assigned_refrigerators[clients_using_car]
-    demands_by_car = client_demands[clients_using_car]
-    trips_by_car = np.ceil(demands_by_car / CAPACITIES['car'])
-    # building emissions are defined only for the truck (VEHICLE_LIFESPAN), so the car never includes them
-    car_emissions = sum(trips_by_car[i] * get_co2_roundtrip(distances_by_car[i],
-                                                             demands_by_car[i] / trips_by_car[i],
-                                                             vehicle="car",
-                                                             include_tare=problem.include_tare,
-                                                             include_build=False)
-                        for i in range(len(demands_by_car)))
+    car_emissions = clients_co2(problem, candidates_coords, assigned_refrigerators)
 
     # truck: same cost definition (route_co2) used by Clarke and Wright to choose the routes
     refr_distance_matrix = cdist(candidates_coords, candidates_coords) / HM_PER_KM
@@ -55,7 +61,7 @@ def calculate_emissions(problem: "Problem3",
 
     # Note: for now considering all deliveries done in one day!
     # Todo: add day parameter
-    refrigerator_emissions = FRIDGE_EMISIONS * client_demands.sum() / 1000
+    refrigerator_emissions = FRIDGE_EMISIONS * problem.demands_kg[1:].sum() / 1000
 
     return car_emissions + truck_emissions + refrigerator_emissions
 
