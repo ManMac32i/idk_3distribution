@@ -9,11 +9,9 @@ zeros (depot) separate the truck trips; two consecutive zeros are an empty trip.
 """
 
 from ...helpers.string_model import string_to_routes
-import random
-import math
+from ...helpers import simulated_annealing as sa
 import time
 import pandas as pd
-from tqdm import tqdm
 
 def string_cost(problem, S, omega):
     """Objective H(S) of a string solution
@@ -127,15 +125,12 @@ def calculate_initial_temperature(problem, S, operators, rng, omega, num_neighbo
     Returns:
         (T0 in g of CO2, incumbent string at the end of the walk).
     """
-    cost = string_cost(problem, S, omega)
-    max_diff = 0
-    for _ in range(num_neighbours):
-        newS, _ = random_move(S, operators, rng)
-        new_cost = string_cost(problem, newS, omega)
-        diff_cost = abs(new_cost - cost)
-        max_diff = diff_cost if diff_cost>max_diff else max_diff
-        S, cost = newS, new_cost  # the neighbour becomes the incumbent
-    return max_diff, S
+    return sa.calculate_initial_temperature(S,
+                                            lambda S: string_cost(problem, S, omega),
+                                            random_move,
+                                            operators,
+                                            rng,
+                                            num_neighbours)
 
 # ALGORITHM SMSA
 
@@ -150,45 +145,15 @@ def is_feasible(problem, S):
     return True
 
 def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad', seed = 23, verbose = False):
-    problem.calculate_distance_matrix_km()
-    rng = random.Random(seed)
-    S0 = INITIAL_SOLUTION_METHODS[method](problem)
-    S = S0.copy()
-    T0, S = calculate_initial_temperature(problem, S, operators, rng, omega, num_neighbours=1000)
-    T = T0
-    H = string_cost(problem, S, omega)
-
-    S_best = S0.copy()
-    H_best = string_cost(problem, S0, omega)
-
     P = [1/len(operators)] * len(operators)
-
-    n_levels = max(1, math.ceil(math.log(T_end / T0) / math.log(tau)))
-    if verbose:
-        print(f"SMSA instance {problem.instance}, seed {seed}: T0={T0:.2f}, {n_levels} levels x {LevelLoop} moves, "
-              f"initial cost {H_best:.2f} g")
-    progress = tqdm(total=n_levels, unit="level", disable=not verbose)
-
-    while T > T_end:
-        T = T * tau
-        successes = [0] * len(operators)
-        for _ in range(LevelLoop):
-            S_new, o = random_move(S, operators, rng, P)
-            H_new = string_cost(problem, S_new, omega)
-            delta_H = H_new - H
-            if delta_H <= 0 or rng.random() < math.exp(-delta_H / T):
-                S, H = S_new, H_new
-                successes[operators.index(o)] += 1
-                if H < H_best and is_feasible(problem, S):
-                    S_best, H_best = S.copy(), H
-        if sum(successes) > 0:
-            P = [0.1 + 0.7 * s / sum(successes) for s in successes]
-        progress.update(1)
-        progress.set_postfix_str(f"T={T:.2f} best={H_best:.2f} g "
-                                 + " ".join(f"{o}={p:.2f}" for o, p in zip(operators, P)))
-
-    progress.close()
-    return S_best, H_best, T0
+    problem.calculate_distance_matrix_km()
+    return sa.smsa(S0=INITIAL_SOLUTION_METHODS[method](problem),
+                   P=P,
+                   cost=lambda S: string_cost(problem, S, omega),
+                   random_move=random_move,
+                   is_feasible=lambda S: is_feasible(problem, S),
+                   operators=operators, tau=tau, T_end=T_end, LevelLoop=LevelLoop, seed=seed,
+                   verbose=verbose, title=f"SMSA instance {problem.instance}")
 
 
 # OUTPUT IN THE COMMON FORMAT OF SCENARIO 2
