@@ -33,6 +33,10 @@ def clients_co2(problem: "Problem3",
                                                     include_build=False)
                for i in range(len(demands_by_car)))
 
+def fridge_co2(problem: "Problem3"):
+    """g of CO2 of the refrigerators. It depends only on the total demand, so it is the same for every solution."""
+    return FRIDGE_EMISIONS * problem.demands_kg[1:].sum() / 1000
+
 def calculate_emissions(problem: "Problem3",
                         candidates_coords: np.ndarray,
                         assigned_refrigerators: np.ndarray,
@@ -61,7 +65,7 @@ def calculate_emissions(problem: "Problem3",
 
     # Note: for now considering all deliveries done in one day!
     # Todo: add day parameter
-    refrigerator_emissions = FRIDGE_EMISIONS * problem.demands_kg[1:].sum() / 1000
+    refrigerator_emissions = fridge_co2(problem)
 
     return car_emissions + truck_emissions + refrigerator_emissions
 
@@ -298,7 +302,7 @@ def get_arcs_from_routes(routes, qties):
     return out
 
 if __name__ == "__main__":
-    # run from the repository root with: python -m src.solver.scenario3.location_routing_metaheuristic
+    # run from the repository root with: python -m src.solver.scenario3.clarke_wright
     from src import Problem3
     from src.helpers.data_getter import INSTANCES_DIR
 

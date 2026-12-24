@@ -2,13 +2,15 @@ import numpy as np
 import os
 import io
 import json
+import time
 import pandas as pd
 import plotly.graph_objects as go
 from collections import defaultdict
 
 from ..problem import Problem
-from .scenario3 import apply_clarke_wright_modified, assign_closest_refrigerator, calculate_emissions, get_arcs_from_routes
+from .scenario3 import apply_clarke_wright_modified, assign_closest_refrigerator, calculate_emissions, get_arcs_from_routes, simulated_annealing as sa
 from ..helpers.configuration import RESULTS_FOLDERS, HM_PER_KM, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP
+from ..helpers.string_model import string_to_routes
 
 
 class Problem3(Problem):
@@ -18,18 +20,24 @@ class Problem3(Problem):
 
     def __init__(self, instance, include_tare, include_build):
         super().__init__(instance, include_tare, include_build)
+        self.candidates_coords_fpath = None
+        self.candidates_coords = None
 
     def load_candidates(self, candidates_coords_fpath):
         """Load a candidates file (rows x_hm,y_hm) and check that its row 0 is the depot of this instance.
 
         Every scenario 3 function treats row 0 as the depot: a file made for another instance
         would give wrong results without any error, so it is refused here.
+        The candidates and the path of the file are stored in self (the simulated annealing reads them from there)
+        and the candidates are also returned.
         """
         candidates_coords = np.loadtxt(candidates_coords_fpath, delimiter=",", ndmin=2)
         if not np.allclose(candidates_coords[0], self.coords_hm[0]):
             raise ValueError(f"row 0 of {candidates_coords_fpath} is {candidates_coords[0].tolist()}, "
                              f"but the depot of instance {self.instance} is {self.coords_hm[0].tolist()}: "
                              f"the candidates file must start with the depot of the same instance")
+        self.candidates_coords_fpath = candidates_coords_fpath
+        self.candidates_coords = candidates_coords
         return candidates_coords
 
     def plot_candidates(self,
@@ -114,6 +122,147 @@ class Problem3(Problem):
         if show_fig:
             fig.show()
         return fig
+
+    def solve_sa_separate(self,
+                          n_global_iterations=3,
+                          tau_location=0.95,
+                          tau_routing=0.9,
+                          T_end_location=0.1,
+                          T_end_routing=0.1,
+                          LevelLoop_location=1000,
+                          LevelLoop_routing=500,
+                          operators_location=("exchange_status", "eliminate", "add"),
+                          operators_routing=("swap", "relocation", "2-opt"),
+                          omega_location=1000,
+                          omega_routing=1000,
+                          initial_method='clarke_wright_closest_refrigerator',
+                          starting_seed=23,
+                          verbose=False,
+                          test_mode=True,
+                          results_fname_prefix='sa_separated',
+                          save_results=True):
+        """Solve with the simulated annealing, with location and routing in two separate loops.
+
+        Each global iteration runs a location SMSA (which refrigerators are open) and then a routing SMSA (order of
+        the visits), each one starting from the best solution of the previous one. load_candidates must be called before.
+
+        Args:
+            n_global_iterations: number of times the two loops are repeated.
+            tau_*, T_end_*, LevelLoop_*, operators_*, omega_*: parameters of each loop, see solve_sa in
+                scenario3/simulated_annealing.py.
+            initial_method: name of the initial solution, one of INITIAL_SOLUTION_METHODS.
+            starting_seed: seed of the first global iteration, increased by 1 at each iteration.
+            save_results: if True save and plot the solution after every loop (see save_sa_step), and save the final
+                one in <results_fname_prefix>_instance_<k>.csv.
+
+        Returns a dict with "solution" ([routing_string, assigned_refrigerators]), "objective_value" (g of CO2) and
+        "meta": the parameters and results of the last location and routing loops (suffixes _location and _routing)
+        and "runtime", the seconds of all the iterations (saving and plots included).
+        """
+
+        assert n_global_iterations >= 1, "n_global_iterations must be >= 1"
+
+        start = time.time()
+        S_best = sa.INITIAL_SOLUTION_METHODS[initial_method](self)
+        for i in range(n_global_iterations):
+            seed = starting_seed + i
+            S_best, meta_location = sa.solve_sa(self, S_best, tau_location, T_end_location, LevelLoop_location,
+                                                operators_location, omega_location, seed, verbose=verbose)
+            if save_results:
+                meta_location['initial_solution_method'] = initial_method
+                path = self.save_sa_step(S_best, i + 1, "1_location", results_fname_prefix, test_mode, verbose)
+                self.plot_trips_scenario3(path, solution_method='sa')
+
+            S_best, meta_routing = sa.solve_sa(self, S_best, tau_routing, T_end_routing, LevelLoop_routing,
+                                               operators_routing, omega_routing, seed, verbose=verbose)
+            if save_results:
+                meta_routing['initial_solution_method'] = initial_method
+                path = self.save_sa_step(S_best, i + 1, "2_routing", results_fname_prefix, test_mode, verbose)
+                self.plot_trips_scenario3(path, solution_method='sa')
+        end = time.time()
+
+        meta_location = {f'{k}_location': v for k, v in meta_location.items()}
+        meta_routing = {f'{k}_routing': v for k, v in meta_routing.items()}
+        meta = {"candidates_refrigerators_fpath": self.candidates_coords_fpath,
+                **meta_location,
+                **meta_routing,
+                "runtime": round(end - start,2)}
+        if save_results:
+            path = self.save_solution_csv(sa.string_to_arcs(self, S_best), S_best[1], meta, results_fname_prefix, test_mode)
+            if verbose:
+                print(f"Results saved to {path}")
+
+        return {
+            "solution": S_best,
+            "objective_value": meta["obj_val_g_routing"],
+            "meta": meta,
+        }
+
+    def save_sa_step(self, S, global_iteration, phase, results_fname_prefix='sa', test_mode=True, verbose=False):
+        """Save the solution S = [routing_string, assigned_refrigerators] found by one phase of solve_sa_separate.
+
+        The file can be read by plot_trips_scenario3 and is called
+        <prefix>_iter<global_iteration>_<phase>_instance_<k>.csv, e.g. sa_separated_iter01_1_location_instance_1.csv.
+        Returns the path of the file.
+        """
+        routing_string, assigned_refrigerators = S
+        refrigerators_demand = sa.get_refrigerators_demand(self, assigned_refrigerators)
+        routes = [r[1:-1] for r in string_to_routes(routing_string)]
+        meta = {"candidates_refrigerators_fpath": self.candidates_coords_fpath,
+                "objective_value": calculate_emissions(self, self.candidates_coords, assigned_refrigerators,
+                                                       refrigerators_demand, routes),
+                "global_iteration": global_iteration,
+                "phase": phase,
+                "open_refrigerators": len(np.unique(routing_string[routing_string != 0]))}
+        path = self.save_solution_csv(sa.string_to_arcs(self, S), assigned_refrigerators, meta,
+                                      f"{results_fname_prefix}_iter{global_iteration:02d}_{phase}", test_mode)
+        if verbose:
+            print(f"Results saved to {path}")
+        return path
+
+    def solve_sa_joint(self,
+                       tau=0.99,
+                       T_end=0.1,
+                       LevelLoop=5000,
+                       operators=("exchange_status", "eliminate", "add", "swap", "relocation", "2-opt"),
+                       omega=1000,
+                       initial_method='clarke_wright_closest_refrigerator',
+                       seed=23,
+                       verbose=False,
+                       test_mode=True,
+                       results_fname_prefix='sa_joint',
+                       save_results=True):
+        """Solve with the simulated annealing, with location and routing moves in the same loop.
+
+        load_candidates must be called before.
+
+        Args:
+            tau, T_end, LevelLoop, operators, omega, seed: parameters of the loop, see solve_sa in
+                scenario3/simulated_annealing.py.
+            initial_method: name of the initial solution, one of INITIAL_SOLUTION_METHODS.
+            save_results: if True save the solution in <results_fname_prefix>_instance_<k>.csv.
+
+        Returns a dict with "solution" ([routing_string, assigned_refrigerators]), "objective_value" (g of CO2)
+        and "meta" (parameters and results of the loop).
+        """
+
+        S_best = sa.INITIAL_SOLUTION_METHODS[initial_method](self)
+
+        S_best, meta = sa.solve_sa(self, S_best, tau, T_end, LevelLoop, operators, omega, seed, verbose=verbose)
+
+        meta['initial_solution_method'] = initial_method
+        meta['candidates_refrigerators_fpath'] = self.candidates_coords_fpath
+
+        if save_results:
+            path = self.save_solution_csv(sa.string_to_arcs(self, S_best), S_best[1], meta, results_fname_prefix, test_mode)
+            if verbose:
+                print(f"Results saved to {path}")
+
+        return {
+            "solution": S_best,
+            "objective_value": meta["obj_val_g"],
+            "meta": meta,
+        }
 
     def save_solution_csv(self,
                           truck_routing_solution,

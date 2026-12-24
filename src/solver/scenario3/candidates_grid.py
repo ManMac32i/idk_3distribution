@@ -1,6 +1,6 @@
 # Scenario 3: candidate refrigerator sites from a grid.
 # The bounding box of the clients is split into cells and cell gives one candidate, the center.
-# Same output as candidates_kmeans.kmeans_candidates, so both can feed location_routing_gurobi and location_routing_metaheuristic.
+# Same output as candidates_kmeans.kmeans_candidates, so both can feed location_routing_gurobi and clarke_wright.
 import numpy as np
 from ...helpers.configuration import HM_PER_KM
 

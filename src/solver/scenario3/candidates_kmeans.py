@@ -1,5 +1,5 @@
 # Scenario 3: candidate refrigerator sites by k-means on the client coordinates.
-# Same output as candidates_grid.grid_candidates, so both can feed location_routing_gurobi and location_routing_metaheuristic.
+# Same output as candidates_grid.grid_candidates, so both can feed location_routing_gurobi and clarke_wright.
 #
 # Steps:
 #   1. k_UB: smallest k such that every client is at most 3 km (bike radius) from its centroid.
