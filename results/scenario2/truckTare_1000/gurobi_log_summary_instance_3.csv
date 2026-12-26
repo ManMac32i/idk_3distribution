@@ -1,0 +1,2 @@
+instance,n_clients,include_tare,include_build,add_optional_cuts,seed,threads,time_limit,gap_limit,rows,cols,bin_vars,nonzeros,presolved_rows,presolved_cols,presolved_bin_vars,presolved_nonzeros,rows_removed,cols_removed,root_lp_bound,root_final_bound,root_time_s,status,runtime_s,work_units,nodes_explored,simplex_iterations,n_solutions,obj_val_g,obj_bound,mip_gap
+3,30,True,True,False,0,0,3600.0,0.01,1084,1922,961,6543,992,1830,930,5460,92,92,89925.19,97041.24,0.51,2,71.85,53.76,87380,6783692,10,100365.27,99374.77,0.0099

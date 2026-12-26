@@ -23,19 +23,59 @@ class Problem3(Problem):
         self.candidates_coords_fpath = None
         self.candidates_coords = None
 
-    def load_candidates(self, candidates_coords_fpath):
-        """Load a candidates file (rows x_hm,y_hm) and check that its row 0 is the depot of this instance.
+    def save_candidates_txt(self,
+                            candidates,
+                            method_name,
+                            meta,
+                            test_mode=True):
+        """Save the candidate refrigerator sites in a text file (rows x_hm,y_hm) that load_candidates can read.
 
-        Every scenario 3 function treats row 0 as the depot: a file made for another instance
-        would give wrong results without any error, so it is refused here.
-        The candidates and the path of the file are stored in self (the simulated annealing reads them from there)
-        and the candidates are also returned.
+        The depot must not be in candidates: load_candidates adds it.
+
+        Args:
+            candidates: numpy array (k, 2) in hm, output of grid_candidates or kmeans_candidates.
+            method_name: "grid" or "kmeans".
+            meta: dict of the arguments used to generate the candidates, written in the file name
+                (grid: size_km; kmeans: quantiles_low, quantiles_high, weighted, add_additional,
+                only_bike_clients, n_init, seed).
+            test_mode: if True save in the local results folder, else in the shared one.
+
+        The file is <results folder>/scenario3/candidates/<method_name>_instance<k>_<parameters>.txt,
+        e.g. grid_instance1_sizekm1.txt. Returns the path of the file.
+        """
+        if method_name == "grid":
+            fname = f'grid_instance{self.instance}_sizekm{meta["size_km"]}.txt'
+        elif method_name == "kmeans":
+            fname = (f'kmeans_instance{self.instance}'
+                     + f'_ql{"_".join(map(str, meta["quantiles_low"]))}'
+                     + f'_qh{"_".join(map(str, meta["quantiles_high"]))}'
+                     + ('_w' if meta["weighted"] else '')
+                     + ('_add' if meta["add_additional"] else '')
+                     + ('_onlyBike' if meta["only_bike_clients"] else '')
+                     + f'_init{meta["n_init"]}'
+                     + f'_seed{meta["seed"]}'
+                     + '.txt')
+        else:
+            raise ValueError(f"Method {method_name} not supported.")
+
+        destination_folder = RESULTS_FOLDERS["local"] if test_mode else RESULTS_FOLDERS["shared"]
+        results_dir = f"{destination_folder}/scenario3/candidates"
+        os.makedirs(results_dir, exist_ok=True)
+        path = f"{results_dir}/{fname}"
+
+        np.savetxt(path, candidates, delimiter=",")
+        return path
+
+    def load_candidates(self, candidates_coords_fpath):
+        """Load a candidates file (rows x_hm,y_hm) and add the depot of this instance as row 0.
+
+        Every scenario 3 function treats row 0 as the depot. The file must not contain the depot (see
+        save_candidates_txt) and must be of this instance: neither of the two is checked.
+        The candidates (depot included) and the path of the file are stored in self (the simulated annealing reads
+        them from there) and the candidates are also returned.
         """
         candidates_coords = np.loadtxt(candidates_coords_fpath, delimiter=",", ndmin=2)
-        if not np.allclose(candidates_coords[0], self.coords_hm[0]):
-            raise ValueError(f"row 0 of {candidates_coords_fpath} is {candidates_coords[0].tolist()}, "
-                             f"but the depot of instance {self.instance} is {self.coords_hm[0].tolist()}: "
-                             f"the candidates file must start with the depot of the same instance")
+        candidates_coords = np.append([self.coords_hm[0]], candidates_coords, axis=0)
         self.candidates_coords_fpath = candidates_coords_fpath
         self.candidates_coords = candidates_coords
         return candidates_coords
@@ -199,7 +239,8 @@ class Problem3(Problem):
         }
 
     def save_sa_step(self, S, global_iteration, phase, results_fname_prefix='sa', test_mode=True, verbose=False):
-        """Save the solution S = [routing_string, assigned_refrigerators] found by one phase of solve_sa_separate.
+        """Save the solution S = [routing_string, assigned_refrigerators] found by one phase of solve_sa_separate,
+        or the initial solution of solve_sa_joint (global_iteration 0, phase "0_initial").
 
         The file can be read by plot_trips_scenario3 and is called
         <prefix>_iter<global_iteration>_<phase>_instance_<k>.csv, e.g. sa_separated_iter01_1_location_instance_1.csv.
@@ -240,13 +281,16 @@ class Problem3(Problem):
             tau, T_end, LevelLoop, operators, omega, seed: parameters of the loop, see solve_sa in
                 scenario3/simulated_annealing.py.
             initial_method: name of the initial solution, one of INITIAL_SOLUTION_METHODS.
-            save_results: if True save the solution in <results_fname_prefix>_instance_<k>.csv.
+            save_results: if True save the initial solution (see save_sa_step) and the final one, in
+                <results_fname_prefix>_instance_<k>.csv.
 
-        Returns a dict with "solution" ([routing_string, assigned_refrigerators]), "objective_value" (g of CO2)
-        and "meta" (parameters and results of the loop).
+        Returns a dict with "solution" ([routing_string, assigned_refrigerators]), "fpath" (file of the final
+        solution, None if not saved), "objective_value" (g of CO2) and "meta" (parameters and results of the loop).
         """
 
         S_best = sa.INITIAL_SOLUTION_METHODS[initial_method](self)
+        if save_results:
+            initial_fpath = self.save_sa_step(S_best, 0, "0_initial", results_fname_prefix, test_mode, verbose)
 
         S_best, meta = sa.solve_sa(self, S_best, tau, T_end, LevelLoop, operators, omega, seed, verbose=verbose)
 
@@ -260,6 +304,7 @@ class Problem3(Problem):
 
         return {
             "solution": S_best,
+            "fpath": path if save_results else None,
             "objective_value": meta["obj_val_g"],
             "meta": meta,
         }
@@ -277,7 +322,8 @@ class Problem3(Problem):
         * one ``# key: value`` line per entry of ``meta``;
         * the title line ``REFRIGERATORS_SECTION_TITLE``, then one line per refrigerator used,
           ``refrigerator_label: [client indices]`` (e.g. ``5: [0, 2, 4]``).
-          refrigerator_label = row of the candidates file (0 = depot);
+          refrigerator_label = row of the array returned by load_candidates (0 = depot, k = k-th row of the
+          candidates file, counting from 1);
           client index = position in ``self.clients`` (0-based, i.e. node label - 1);
         * the title line ``ROUTING_SECTION_TITLE``, then a header row ``i,j,q`` and one row
           per arc of the truck routes (i, j = refrigerator labels, q = load on the arc in kg).
@@ -376,7 +422,8 @@ class Problem3(Problem):
         every metadata entry found at the top of the CSV file.
 
         Expected CSV format: the one written by ``save_solution_csv``. The metadata must contain
-        ``candidates_refrigerators_fpath``, the candidates file whose rows are the refrigerator labels.
+        ``candidates_refrigerators_fpath``, the candidates file (read with load_candidates, so label k is its
+        k-th row counting from 1 and 0 is the depot).
 
         Args:
             csv_path: Path to the solution CSV file.

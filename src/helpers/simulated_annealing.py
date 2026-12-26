@@ -28,6 +28,9 @@ def calculate_initial_temperature(S, cost, random_move, operators, rng, num_neig
 def smsa(S0, P, cost, random_move, is_feasible, operators, tau, T_end, LevelLoop, seed=23, verbose=False, title="SMSA"):
     """Run the SMSA from the initial solution S0.
 
+    After each temperature level the probability of each operator is updated to 0.1 + 0.7 * its share of the successes
+    of the level. A success is an accepted move that changes the cost: null moves are accepted but not counted.
+
     Args:
         S0: initial solution.
         P: initial probability distribution (array or list) for choice of operators.
@@ -41,6 +44,9 @@ def smsa(S0, P, cost, random_move, is_feasible, operators, tau, T_end, LevelLoop
     """
     rng = random.Random(seed)
     T0, S = calculate_initial_temperature(S0.copy(), cost, random_move, operators, rng)
+    if T0 == 0:  # no move changes the cost: nothing to optimise
+        print(f"{title}, seed {seed}: T0={T0:.2f}: nothing to optimize, skipping")
+        return S0.copy(), cost(S0), T0
     T = T0
     H = cost(S)
 
@@ -62,7 +68,8 @@ def smsa(S0, P, cost, random_move, is_feasible, operators, tau, T_end, LevelLoop
             delta_H = H_new - H
             if delta_H <= 0 or rng.random() < math.exp(-delta_H / T):
                 S, H = S_new, H_new
-                successes[operators.index(o)] += 1
+                if abs(delta_H) > 1e-9:  # null moves are accepted but are not successes
+                    successes[operators.index(o)] += 1
                 if H < H_best and is_feasible(S):
                     S_best, H_best = S.copy(), H
         if sum(successes) > 0:

@@ -4,6 +4,8 @@ import pandas as pd
 import numpy as np
 
 from src import Problem1, Problem2, Problem3
+from src.solver.scenario3.candidates_grid import grid_candidates
+from src.solver.scenario3.candidates_kmeans import kmeans_candidates
 from experiments import benchmark_gurobi
 
 def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
@@ -66,10 +68,26 @@ def pipeline_gurobi_scenario1_comparison(gurobi_time_limit,
         errors_df.to_csv(f'{results_dir}/problem2_errors_gurobi_{gurobi_time_limit}.csv', index=False)
 
 if __name__ == '__main__':
-    from src.helpers.data_getter import INSTANCES_DIR
-    instances = [11, 12]
-    for instance in instances:
-        candidates_coords_fpath = INSTANCES_DIR / "candidates" / f"{instance}_grid10.csv"
-        p = Problem3(instance=instance, include_tare=True, include_build=False)
-        sol = p.get_clarke_wright_sol(candidates_coords_fpath, save_results=True, test_mode=True)
-        p.plot_trips_scenario3(sol['filepath'], solution_method='clarke_wright', save_fig=True, show_fig=True)
+    instances = list(range(8, 13))
+    meta_dicts = {'kmeans': dict(quantiles_low=(0.5,),
+                               quantiles_high=(0.5,),
+                               weighted=True,
+                               add_additional=True,
+                               only_bike_clients=True,
+                               n_init=5,
+                               seed=0),
+                  'grid': dict(size_km=1)
+                  }
+    candidates_functions = {'grid': grid_candidates,
+                            'kmeans': kmeans_candidates}
+    for i in instances:
+        problem = Problem3(instance=i, include_tare=True, include_build=True)
+
+        for m, func in candidates_functions.items():
+            solution_method = 'sa_joint_' + m
+            candidates = func(problem, **meta_dicts[m])
+            candidates_fpath = problem.save_candidates_txt(candidates, method_name=m, meta=meta_dicts[m], test_mode=False)
+
+            problem.load_candidates(candidates_fpath)
+            res = problem.solve_sa_joint(LevelLoop=500, results_fname_prefix=solution_method, verbose=True, test_mode=False)
+            problem.plot_trips_scenario3(res['fpath'], solution_method=solution_method)

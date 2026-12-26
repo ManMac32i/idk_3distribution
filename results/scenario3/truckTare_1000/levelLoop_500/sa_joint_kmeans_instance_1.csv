@@ -1,0 +1,50 @@
+# instance: 1
+# method: smsa
+# operators: exchange_status eliminate add swap relocation 2-opt
+# tau: 0.99
+# T_end: 0.1
+# LevelLoop: 500
+# omega: 1000
+# seed: 23
+# T0: 19436213.49
+# runtime: 88.43
+# obj_val_g: 240977.33
+# n_trips: 5
+# initial_solution_method: clarke_wright_closest_refrigerator
+# candidates_refrigerators_fpath: results/scenario3/candidates/kmeans_instance1_ql0.5_qh0.5_w_add_onlyBike_init5_seed0.txt
+--- ASSIGNED REFRIGERATORS (refrigerator_label: [client indices]) ---
+2: [8, 14, 21]
+3: [6]
+4: [4, 28]
+5: [12]
+6: [27]
+7: [19]
+9: [16, 18, 20, 30]
+10: [3, 7, 10, 17]
+11: [25, 29]
+12: [1, 2, 5, 22]
+13: [24]
+14: [9]
+15: [13, 23, 26]
+16: [0, 11, 15]
+--- TRUCK ROUTING SOLUTION ---
+i,j,q
+0,16,5800.0
+16,0,0.0
+0,11,7900.0
+11,3,6300.0
+3,12,4700.0
+12,0,0.0
+0,2,9700.0
+2,10,5500.0
+10,6,1500.0
+6,0,0.0
+0,5,8000.0
+5,9,6400.0
+9,0,0.0
+0,15,9600.0
+15,7,4900.0
+7,4,4100.0
+4,13,3200.0
+13,14,800.0
+14,0,0.0

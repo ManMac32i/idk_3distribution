@@ -1,0 +1,42 @@
+# candidates_refrigerators_fpath: results/scenario3/candidates/kmeans_instance1_ql0.5_qh0.5_w_add_onlyBike_init5_seed0.txt
+# objective_value: 242484.63420286617
+# global_iteration: 0
+# phase: 0_initial
+# open_refrigerators: 14
+--- ASSIGNED REFRIGERATORS (refrigerator_label: [client indices]) ---
+2: [8, 14, 21]
+3: [6]
+4: [4, 28]
+5: [12]
+6: [27]
+7: [19]
+9: [16, 18, 20, 30]
+10: [3, 7, 10, 17]
+11: [25, 29]
+12: [1, 2, 5, 22]
+13: [24]
+14: [9]
+15: [13, 23, 26]
+16: [0, 11, 15]
+--- TRUCK ROUTING SOLUTION ---
+i,j,q
+0,5,8000.0
+5,9,6400.0
+9,0,0.0
+0,6,5500.0
+6,10,4000.0
+10,0,0.0
+0,7,4900.0
+7,4,4100.0
+4,13,3200.0
+13,14,800.0
+14,0,0.0
+0,11,7900.0
+11,3,6300.0
+3,12,4700.0
+12,0,0.0
+0,15,8900.0
+15,2,4200.0
+2,0,0.0
+0,16,5800.0
+16,0,0.0
