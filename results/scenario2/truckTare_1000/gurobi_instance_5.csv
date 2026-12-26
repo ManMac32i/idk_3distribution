@@ -1,0 +1,37 @@
+# instance: 5
+# include_tare: True
+# include_build: True
+# truck_tare_kg: 1000
+# add_optional_cuts: False
+# status: 2
+# time_limit: 3600.0
+# gap_limit: 0.01
+# seed: 0
+# threads: 0
+# runtime: 0.33
+# obj_val_g: 37590.0
+# obj_bound: 37371.82
+# mip_gap: 0.0058
+i,j,q
+0,1,9.4
+0,4,5.5
+0,6,9.0
+0,18,7.1
+1,10,7.5
+2,7,2.9
+3,8,5.1
+4,11,3.2
+5,15,4.5
+6,2,5.9
+7,9,1.4
+8,16,2.3
+9,0,0.0
+10,3,6.7
+11,14,2.5
+12,0,0.0
+13,0,0.0
+14,12,1.4
+15,13,1.9
+16,17,0.6
+17,0,0.0
+18,5,5.6

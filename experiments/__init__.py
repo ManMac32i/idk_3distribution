@@ -1,1 +1,2 @@
 from experiments.gurobi_sc2_performance_analysis import benchmark_gurobi
+from experiments.scenarios_comparison_analysis import pipeline_scenarios_comparison
