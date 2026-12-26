@@ -1,6 +1,7 @@
 # instance: 11
 # include_tare: True
 # include_build: True
+# truck_tare_kg: 1000
 # add_optional_cuts: False
 # status: 9
 # time_limit: 3600.0
