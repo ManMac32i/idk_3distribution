@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from ..problem import Problem
 from .scenario3 import apply_clarke_wright_modified, assign_closest_refrigerator, calculate_emissions, get_arcs_from_routes, simulated_annealing as sa
-from ..helpers.configuration import RESULTS_FOLDERS, HM_PER_KM, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP
+from ..helpers.configuration import RESULTS_FOLDERS, HM_PER_KM, BIKE_MAX_DEMAND, BIKE_MAX_ROUND_TRIP, VEHICLE_WEIGHTS
 from ..helpers.string_model import string_to_routes
 
 
@@ -305,6 +305,7 @@ class Problem3(Problem):
         return {
             "solution": S_best,
             "fpath": path if save_results else None,
+            "initial_fpath": initial_fpath if save_results else None,
             "objective_value": meta["obj_val_g"],
             "meta": meta,
         }
@@ -319,7 +320,8 @@ class Problem3(Problem):
 
         Format:
 
-        * one ``# key: value`` line per entry of ``meta``;
+        * one ``# key: value`` line for include_tare and include_build of this problem, for truck_tare_kg and
+          car_tare_kg (empty vehicle weights in configuration.py) and per entry of ``meta``;
         * the title line ``REFRIGERATORS_SECTION_TITLE``, then one line per refrigerator used,
           ``refrigerator_label: [client indices]`` (e.g. ``5: [0, 2, 4]``).
           refrigerator_label = row of the array returned by load_candidates (0 = depot, k = k-th row of the
@@ -346,6 +348,12 @@ class Problem3(Problem):
         results_dir = f"{destination_folder}/scenario3"
         os.makedirs(results_dir, exist_ok=True)
         path = f"{results_dir}/{method_name}_instance_{self.instance}.csv"
+
+        meta = {"include_tare": self.include_tare,
+                "include_build": self.include_build,
+                "truck_tare_kg": VEHICLE_WEIGHTS["truck"],
+                "car_tare_kg": VEHICLE_WEIGHTS["car"],
+                **meta}
 
         with open(path, "w") as f:
             for k, v in meta.items():
@@ -402,6 +410,33 @@ class Problem3(Problem):
             "filepath": path if save_results else None
         }
 
+    def read_solution(self, path):
+        # split the file into metadata, refrigerators section and routing section
+        meta, assigned, routing_lines = {}, {}, []
+        section = None
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                if line == self.REFRIGERATORS_SECTION_TITLE:
+                    section = "refrigerators"
+                elif line == self.ROUTING_SECTION_TITLE:
+                    section = "routing"
+                elif section is None and line.startswith("#"):
+                    key, _, value = line[1:].partition(":")
+                    meta[key.strip()] = value.strip()
+                elif section == "refrigerators":
+                    label, _, clients = line.partition(":")
+                    assigned[int(label)] = json.loads(clients)
+                elif section == "routing":
+                    routing_lines.append(line)
+        if routing_lines:
+            routing = pd.read_csv(io.StringIO("\n".join(routing_lines)))
+        else:
+            routing = pd.DataFrame(columns=["i", "j", "q"])
+        return meta, assigned, routing
+
     def plot_trips_scenario3(self,
                              csv_path,
                              solution_method,
@@ -431,32 +466,6 @@ class Problem3(Problem):
             save_fig: If True, save the plot as HTML next to the CSV file (same name, ``.html`` extension).
             show_fig: If True, open the plot.
         """
-        def read_solution(path):
-            # split the file into metadata, refrigerators section and routing section
-            meta, assigned, routing_lines = {}, {}, []
-            section = None
-            with open(path) as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    if line == self.REFRIGERATORS_SECTION_TITLE:
-                        section = "refrigerators"
-                    elif line == self.ROUTING_SECTION_TITLE:
-                        section = "routing"
-                    elif section is None and line.startswith("#"):
-                        key, _, value = line[1:].partition(":")
-                        meta[key.strip()] = value.strip()
-                    elif section == "refrigerators":
-                        label, _, clients = line.partition(":")
-                        assigned[int(label)] = json.loads(clients)
-                    elif section == "routing":
-                        routing_lines.append(line)
-            if routing_lines:
-                routing = pd.read_csv(io.StringIO("\n".join(routing_lines)))
-            else:
-                routing = pd.DataFrame(columns=["i", "j", "q"])
-            return meta, assigned, routing
 
         def split_trips(df, depot=0):
             succ = defaultdict(list)
@@ -484,7 +493,7 @@ class Problem3(Problem):
                 return f"{int(x):,}"
             return f"{x:,.4f}".rstrip("0")
 
-        meta, assigned, df = read_solution(csv_path)
+        meta, assigned, df = self.read_solution(csv_path)
         if "candidates_refrigerators_fpath" not in meta:
             raise ValueError(f"{csv_path} has no '# candidates_refrigerators_fpath: ...' metadata line")
         candidates = self.load_candidates(meta["candidates_refrigerators_fpath"])

@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from collections import defaultdict
 
 from ..problem import Problem
-from ..helpers.configuration import RESULTS_FOLDERS
+from ..helpers.configuration import RESULTS_FOLDERS, VEHICLE_WEIGHTS
 from .scenario2 import gurobi, simulated_annealing
 
 class Problem2(Problem):
@@ -40,7 +40,8 @@ class Problem2(Problem):
                           test_mode=True):
         """Save a scenario 2 solution in the common CSV format of every method.
 
-        Format: one ``# key: value`` line per entry of ``meta``, then a header row
+        Format: one ``# key: value`` line for truck_tare_kg (empty truck weight in configuration.py)
+        and per entry of ``meta``, then a header row
         ``i,j,q`` and one row per arc used (q = load on the arc in tonnes).
         If ``solution`` is None only the metadata is written.
 
@@ -52,6 +53,8 @@ class Problem2(Problem):
         results_dir = f"{destination_folder}/scenario2"
         os.makedirs(results_dir, exist_ok=True)
         path = f"{results_dir}/{method_name}_instance_{self.instance}.csv"
+
+        meta = {"truck_tare_kg": VEHICLE_WEIGHTS["truck"], **meta}
 
         with open(path, "w") as f:
             for k, v in meta.items():
@@ -111,6 +114,7 @@ class Problem2(Problem):
             return None
         return {
             "solution": solution,
+            "fpath": path if save_results else None,
             "objective_value": meta["obj_val_g"],
             "optimality_gap": meta["mip_gap"],
             "log_summary": log_summary,
@@ -146,6 +150,20 @@ class Problem2(Problem):
             "objective_value": meta["obj_val_g"],
             "meta": meta,
         }
+
+    def read_solution(self, path):
+        df = pd.read_csv(path, comment="#")
+
+        # Read the "# key: value" metadata lines at the top of the file
+        meta = {}
+        with open(path) as f:
+            for line in f:
+                if not line.startswith("#"):
+                    break
+                key, _, value = line[1:].partition(":")
+                meta[key.strip()] = value.strip()
+
+        return meta, df
 
     def plot_trips_scenario2(self,
                              csv_path,
@@ -194,16 +212,7 @@ class Problem2(Problem):
             return trips
         
         coords = np.asarray([self.depot] + [c.location for c in self.clients])
-        df = pd.read_csv(csv_path, comment="#")
-
-        # Read the "# key: value" metadata lines at the top of the file
-        meta = {}
-        with open(csv_path) as f:
-            for line in f:
-                if not line.startswith("#"):
-                    break
-                key, _, value = line[1:].partition(":")
-                meta[key.strip()] = value.strip()
+        meta, df = self.read_solution(csv_path)
 
         def _fmt(value):
             # Round numbers for readability, leave anything else as text
