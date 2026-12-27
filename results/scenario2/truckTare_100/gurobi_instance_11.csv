@@ -1,0 +1,14 @@
+# truck_tare_kg: 100
+# instance: 11
+# include_tare: True
+# include_build: True
+# add_optional_cuts: False
+# status: 9
+# time_limit: 3600.0
+# gap_limit: 0.01
+# seed: 0
+# threads: 0
+# runtime: 3924.74
+# obj_val_g: None
+# obj_bound: None
+# mip_gap: None

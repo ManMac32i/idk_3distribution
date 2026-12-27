@@ -29,7 +29,7 @@ def pipeline_scenarios_comparison():
     """
     scenario_method_map = {1: ['classic'],
                            2: ['gurobi'],
-                           3: ['sa_joint_grid', 'sa_joint_kmeans']}
+                           3: ['clarkeWright_grid', 'sa_joint_grid']}
     scenario_class_map = {1: Problem1, 2: Problem2, 3: Problem3}
     scenario_tare_map = {1: True, 2: True, 3: True}
     scenario_build_map = {1: False, 2: True, 3: True}
@@ -47,11 +47,11 @@ def pipeline_scenarios_comparison():
     optimality_gaps = []
 
     for scenario, method_list in scenario_method_map.items():
-        for i in instance_list:
-            p = scenario_class_map[scenario](instance=i,
-                                             include_tare=scenario_tare_map[scenario],
-                                             include_build=scenario_build_map[scenario])
-            for m in method_list:
+        for m in method_list:
+            for i in instance_list:
+                p = scenario_class_map[scenario](instance=i,
+                                                include_tare=scenario_tare_map[scenario],
+                                                include_build=scenario_build_map[scenario])
                 if scenario == 1:
                     s = time.time()
                     sol_value = p.calculate_co2()
@@ -67,7 +67,7 @@ def pipeline_scenarios_comparison():
                     except pd.errors.EmptyDataError:
                         continue
                 elif scenario == 3:
-                    results_fpath= f"results/scenario3/truckTare_100/levelLoop_500/{m}_instance_{i}.csv"
+                    results_fpath= f"results/scenario3/truckTare_100_levelLoop_500/{m}_instance_{i}.csv"
                     meta, _, _ = p.read_solution(results_fpath)
                 else:
                     raise ValueError(f"Scenario {scenario} is not implemented.")
