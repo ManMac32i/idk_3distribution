@@ -9,9 +9,13 @@ Based on the report draft of Dec 28 and the repo at commit `1f332f7` (Dec 27).
 The text on models and methods does not depend on the numbers, so it can start now.
 
 ---
-WHEN YOU COMPLETE SOMETHING MARK IT AS DONE USING ~~task~~
----
+# INSTRUCTIONS
 
+- when you start working on something write it before the task as:
+      [name] task descriprion
+- when a task is completed mark it as done using ~~
+      ~~this task is completed~~
+---
 ## 1. Decisions to take first
 
 Every number in the report depends on these. Do not start long runs before they are closed.
