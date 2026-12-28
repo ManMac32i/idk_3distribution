@@ -9,6 +9,8 @@ Based on the report draft of Dec 28 and the repo at commit `1f332f7` (Dec 27).
 The text on models and methods does not depend on the numbers, so it can start now.
 
 ---
+WHEN YOU COMPLETE SOMETHING MARK IT AS DONE USING ~~task~~
+---
 
 ## 1. Decisions to take first
 
