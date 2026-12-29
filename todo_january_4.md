@@ -35,7 +35,7 @@ Every number in the report depends on these. Do not start long runs before they 
 - [ ] **C2. (must) Set the final parameters** in `src/helpers/configuration.py` (D1, D3) and remove the two "Todo" notes. ⚠️
 
 ### Results
-- [ ] **C3. (must) Scenario 1:** recompute the 12 instances if D1 changes the car tare (takes seconds). ⚠️
+- ~~[ ] **C3. (must) Scenario 1:** recompute the 12 instances if D1 changes the car tare (takes seconds).~~ ⚠️
 - [ ] **C4. (must) Scenario 2, Gurobi:** results exist for instances 1-10 with tare 100 kg and construction included. Rerun if D1, D2 or D3 changes them. ⚠️
 - [ ] **C5. (must) Scenario 2, simulated annealing:** the only saved run is instance 5, with the old 10,000 kg tare. Run it with the final parameters on a few small instances, at least 1 and 5. ⚠️
 - [ ] **C6. (must if D5 = heuristic) Scenario 2, instances 11 and 12:** the Clarke-Wright code of Scenario 3 can be reused. In a test it solved instance 11 in about 3.5 minutes; instance 12 is slower and not confirmed. ⚠️
@@ -74,8 +74,8 @@ For January 4 the report can describe the model without results.
 - [ ] ~~**R8. (must)** State whether truck construction is in the base case.~~ ⚠️ D2
 
 ### Section 3: Scenario 1
-- [ ] **R9. (must)** Update the "With empty weight" column. The draft uses a 2,000 kg car. The "Without empty weight" column stays valid. ⚠️ C3
-- [ ] **R10. (must)** Comment on the table: effect of the empty car, clients by bicycle. ⚠️ R9
+- [ ] ~~**R9. (must)** Update the "With empty weight" column. The draft uses a 2,000 kg car. The "Without empty weight" column stays valid.~~ ⚠️ C3
+- [ ] ~~**R10. (must)** Comment on the table: effect of the empty car, clients by bicycle.~~ ⚠️ R9
 
 ### Section 4: Scenario 2
 - [ ] **R11. (must)** Differences with the paper: summarise `docs/smsa_scenario2.md`.
