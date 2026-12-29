@@ -89,7 +89,7 @@ For January 4 the report can describe the model without results.
 - ~~[ ] **R17. (must)** Problem and objective: truck routes + refrigerators + client trips. State the assumptions: all deliveries in one day, and how clients are assigned.~~ ⚠️ C12
 - [ ] **R18. (must)** Grid: correct the cell size and ~~check the sentence "the depot is always a candidate" (the code adds it when it loads the file).~~ ⚠️ D4
 - [ ] **R19. (must)** K-means candidates: describe the method. The draft says "not implemented yet", but the code exists.
-- [ ] **R20. (must)** Exact location-routing model (Section 5.3): sets, variables, objective, constraints. Take it from the code in `conic_gurobi.py`. ⚠️ C11, C12
+- ~~[ ] **R20. (must)** Exact location-routing model (Section 5.3): sets, variables, objective, constraints. Take it from the code in `conic_gurobi.py`.~~ ⚠️ C11, C12
 - [ ] **R21. (must)** Metaheuristic: Clarke-Wright, then simulated annealing with its location moves (move, close and open a refrigerator). Report its own parameters: 500 moves per level, not the 5000 of Scenario 2. The file named in the draft does not exist. ⚠️ C7
 - [ ] **R22. (must)** Results: Clarke-Wright vs simulated annealing on the grid. Say that k-means and exact results will follow, if not ready. ⚠️ C7, C13, C14
 - [ ] **R23. (must)** Conic model (Section 5.4): not implemented. Remove it or present it as future work.
