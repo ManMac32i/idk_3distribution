@@ -20,9 +20,9 @@ The text on models and methods does not depend on the numbers, so it can start n
 
 Every number in the report depends on these. Do not start long runs before they are closed.
 
-- [ ] **D1. Empty weight (tare)** ⚠️ The code has **100 kg** for both truck and car, the report has **10,000 kg** and **2,000 kg**. Which values?
-- [ ] **D2. Truck construction emissions** ⚠️ The subject lists them in the base case. The Scenario 2 and 3 results include them, the report tables say "without building emissions". Include them or not?
-- [ ] **D3. Truck lifespan** ⚠️ 1,000,000 km, marked "check values" in the code. Confirm it and find a source. It only matters if D2 = include.
+- ~~[ ] **D1. Empty weight (tare)** ⚠️ The code has **100 kg** for both truck and car, the report has **10,000 kg** and **2,000 kg**. Which values?~~
+- ~~[ ] **D2. Truck construction emissions** ⚠️ The subject lists them in the base case. The Scenario 2 and 3 results include them, the report tables say "without building emissions". Include them or not?~~
+- ~~[ ] **D3. Truck lifespan** ⚠️ 1,000,000 km, marked "check values" in the code. Confirm it and find a source. It only matters if D2 = include.~~
 - [ ] **D4. Grid cell size** ⚠️ The report says 3 km by default, the saved results use **1 km**. Which one we want to use?
 - [ ] **D5. Instances 11 and 12 in Scenario 2** ⚠️ Gurobi finds no solution in one hour. Use a heuristic, or leave them blank and explain why?
 
