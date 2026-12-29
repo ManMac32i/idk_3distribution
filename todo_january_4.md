@@ -68,10 +68,10 @@ For January 4 the report can describe the model without results.
 - ~~[ ] **R4. (must)** Outline of the report. Write it last.~~
 
 ### Section 2: Data and assumptions
-- [ ] **R5. (must)** Parameter table: final tare and lifespan, with a source (includes Ines's comment). ⚠️ D1, D3
-- [ ] **R6. (must)** Fix the caption: it calls the tare "our own assumption", but the professor gave it to us.
-- [ ] **R7. (must)** State that construction of cars and bicycles is excluded, because it is optional in the subject.
-- [ ] **R8. (must)** State whether truck construction is in the base case. ⚠️ D2
+- ~~[ ] **R5. (must)** Parameter table: final tare and lifespan, with a source (includes Ines's comment).~~ ⚠️ D1, D3
+- [ ] ~~**R6. (must)** Fix the caption: it calls the tare "our own assumption", but the professor gave it to us.~~
+- [ ] ~~**R7. (must)** State that construction of cars and bicycles is excluded, because it is optional in the subject.~~
+- [ ] ~~**R8. (must)** State whether truck construction is in the base case.~~ ⚠️ D2
 
 ### Section 3: Scenario 1
 - [ ] **R9. (must)** Update the "With empty weight" column. The draft uses a 2,000 kg car. The "Without empty weight" column stays valid. ⚠️ C3
