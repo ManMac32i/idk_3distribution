@@ -62,10 +62,10 @@ For January 4 the report can describe the model without results.
 ## 3. Report
 
 ### Cover and Section 1: Introduction
-- [ ] **R1. (must)** Check the date on the cover and add Gaia's surname.
-- [ ] **R2. (must)** Context and objective (sources: README and subject).
-- [ ] **R3. (must)** The three schemes, one sentence each, maybe with a figure.
-- [ ] **R4. (must)** Outline of the report. Write it last.
+- ~~[ ] **R1. (must)** Check the date on the cover and add Gaia's surname.~~
+- ~~[ ] **R2. (must)** Context and objective (sources: README and subject).~~
+- ~~[ ] **R3. (must)** The three schemes, one sentence each, maybe with a figure.~~
+- ~~[ ] **R4. (must)** Outline of the report. Write it last.~~
 
 ### Section 2: Data and assumptions
 - [ ] **R5. (must)** Parameter table: final tare and lifespan, with a source (includes Ines's comment). ⚠️ D1, D3
