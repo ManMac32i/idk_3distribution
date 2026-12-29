@@ -92,7 +92,7 @@ For January 4 the report can describe the model without results.
 - ~~[ ] **R20. (must)** Exact location-routing model (Section 5.3): sets, variables, objective, constraints. Take it from the code in `conic_gurobi.py`.~~ ⚠️ C11, C12
 - [ ] **R21. (must)** Metaheuristic: Clarke-Wright, then simulated annealing with its location moves (move, close and open a refrigerator). Report its own parameters: 500 moves per level, not the 5000 of Scenario 2. The file named in the draft does not exist. ⚠️ C7
 - [ ] **R22. (must)** Results: Clarke-Wright vs simulated annealing on the grid. Say that k-means and exact results will follow, if not ready. ⚠️ C7, C13, C14
-- [ ] **R23. (must)** Conic model (Section 5.4): not implemented. Remove it or present it as future work.
+- ~~[ ] **R23. (must)** Conic model (Section 5.4): not implemented. Remove it or present it as future work.~~
 
 ### Sections 6 and 7: Comparison and conclusions
 - [ ] **R24. (must)** Fill in the comparison table and correct its caption ("without building emissions"). ⚠️ C8, D2
