@@ -16,7 +16,7 @@ PHI = 42  # refrigerator emissions in g of CO2 per tonne kept cold during one da
 F = 0  # building emissions of a refrigerator in g of CO2 per day (extension, 0 in the base case)
 
 
-def solve_gurobi(problem,
+def solve_conic(problem,
                  time_limit=600,
                  gap_limit=0.01,
                  seed=None,
