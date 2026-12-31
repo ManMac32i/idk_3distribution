@@ -23,8 +23,8 @@ Every number in the report depends on these. Do not start long runs before they 
 - ~~[ ] **D1. Empty weight (tare)** ⚠️ The code has **100 kg** for both truck and car, the report has **10,000 kg** and **2,000 kg**. Which values?~~
 - ~~[ ] **D2. Truck construction emissions** ⚠️ The subject lists them in the base case. The Scenario 2 and 3 results include them, the report tables say "without building emissions". Include them or not?~~
 - ~~[ ] **D3. Truck lifespan** ⚠️ 1,000,000 km, marked "check values" in the code. Confirm it and find a source. It only matters if D2 = include.~~
-- [ ] **D4. Grid cell size** ⚠️ The report says 3 km by default, the saved results use **1 km**. Which one we want to use?
-- [ ] **D5. Instances 11 and 12 in Scenario 2** ⚠️ Gurobi finds no solution in one hour. Use a heuristic, or leave them blank and explain why?
+- [X] **D4. Grid cell size** ⚠️ The report says 3 km by default, the saved results use **1 km**. Which one we want to use? We will use 1km.
+- [X] **D5. Instances 11 and 12 in Scenario 2** ⚠️ Gurobi finds no solution in one hour. Use a heuristic, or leave them blank and explain why? We use clark and wright.
 
 ---
 
@@ -38,7 +38,7 @@ Every number in the report depends on these. Do not start long runs before they 
 - ~~[ ] **C3. (must) Scenario 1:** recompute the 12 instances if D1 changes the car tare (takes seconds).~~ ⚠️
 - [ ] **C4. (must) Scenario 2, Gurobi:** results exist for instances 1-10 with tare 100 kg and construction included. Rerun if D1, D2 or D3 changes them. ⚠️
 - ~~ [ ] **C5. (must) Scenario 2, simulated annealing:** the only saved run is instance 5, with the old 10,000 kg tare. Run it with the final parameters on a few small instances, at least 1 and 5. ⚠️~~
-- [ ] **C6. (must if D5 = heuristic) Scenario 2, instances 11 and 12:** the Clarke-Wright code of Scenario 3 can be reused. In a test it solved instance 11 in about 3.5 minutes; instance 12 is slower and not confirmed. ⚠️
+- [X] **C6. (must if D5 = heuristic) Scenario 2, instances 11 and 12:** Clark and Wright implemented for scenario 2. ⚠️
 - [ ] **C7. (must) Scenario 3, Clarke-Wright and simulated annealing:** results exist for all 12 instances (grid 1 km, tare 100 kg, construction included). Rerun if D1-D4 change them. **Simulated annealing takes about 4.3 hours in total**, almost all for 11 and 12. ⚠️
 - [ ] **C8. (must) Comparison table:** rerun `experiments/scenarios_comparison_analysis.py` last. Result folders are hardcoded there (`truckTare_100`, `levelLoop_500`), and new results are saved one level above, so move the files or change the paths. ⚠️
 - [ ] **C9. (must) Figure:** export the routes of instance 5 as an image. The code only saves HTML. ⚠️
