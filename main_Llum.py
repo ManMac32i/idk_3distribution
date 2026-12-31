@@ -85,8 +85,8 @@ def test_clarke_wright():
         assert all(p.route_co2(r)[1] <= p.capacity for r in routes), "clarke_wright: route over the capacity"
         assert cost < flower_cost, f"clarke_wright: got {cost}, not better than the flower {flower_cost}"
 
-def test_clarke_wright_all(instances=(2, 4, 6, 7, 8, 9)):
-    # instances not tested in test_clarke_wright; 11 and 12 (3000 and 4000 clients) can take hours
+def test_clarke_wright_all(instances=(2, 4, 6, 7, 8, 9, 10, 11, 12)):
+    # instances not tested in test_clarke_wright; 11 and 12 have 3000 and 4000 clients
     # compared with the flower solution (one trip per client), where clarke_wright starts
     for instance in instances:
         p = Problem2(instance, include_tare=True, include_build=True)

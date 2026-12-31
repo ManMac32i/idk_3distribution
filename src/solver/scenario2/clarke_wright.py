@@ -1,6 +1,9 @@
 import time
 
-from ...helpers.string_model import string_to_routes, string_to_arcs
+import numpy as np
+
+from ...helpers.co2_calculation import get_co2
+from ...helpers.string_model import string_to_arcs
 
 def flower_routes(problem):
     """Trivial initial solution: one trip per client, S = [0, 1, 0, 2, 0, ..., n, 0].
@@ -19,52 +22,16 @@ def flower_routes(problem):
         solution += [i+1, 0]
     return solution
 
-def merge_saving(problem, route_i, route_j):
-    """Best saving (g of CO2) of merging two routes, trying both orders (route_i first or route_j first).
-
-    Saving = CO2 of the two separate routes minus CO2 of the merged route.
-    The order matters because the load of the truck decreases along the route.
-
-    Args:
-        problem: Problem2 instance, with distance_matrix_km already calculated.
-        route_i: first route, with the depot
-        route_j: second route, with the depot
-
-    Returns:
-        (saving, first_better):
-        - saving: g of CO2 saved with the best order (negative if merging is worse),
-          or -inf if the merged load exceeds the truck capacity.
-        - first_better: True if the best order is route_i then route_j, False if it is route_j then route_i.
-    """
-    # 1. Load (kg) of each route: load_i, load_j (problem.demands_kg)
-    load_i = sum([problem.demands_kg[node] for node in route_i])
-    load_j = sum([problem.demands_kg[node] for node in route_j])
-
-    # 2. If both loads together exceed problem.capacity, the merge is not allowed: return -inf
-    if load_i + load_j > problem.capacity:
-        return float("-inf"), True
-
-    # 3. Cost of the routes separated
-    cost_i = problem.route_co2(route_i)[0]
-    cost_j = problem.route_co2(route_j)[0]
-    initial_total_cost = cost_i + cost_j
-
-    join_i_first = route_i[:-1] + route_j[1:]
-    join_j_first = route_j[:-1] + route_i[1:]
-
-    cost_i_first = problem.route_co2(join_i_first)[0]
-    cost_j_first = problem.route_co2(join_j_first)[0]
-
-    cost_join = min(cost_i_first, cost_j_first)
-    first_better = cost_i_first <= cost_j_first
-
-    return initial_total_cost - cost_join, first_better
-
 def clarke_wright(problem):
     """Clarke and Wright heuristic: start with one route per client and merge routes while the CO2 decreases.
 
-    At each iteration only the best merge is done. The savings are stored, and after a merge only the ones
-    of the merged route are calculated again (the other routes have not changed).
+    At each iteration only the best merge is done. The savings are stored in a matrix, and after a merge only
+    the ones of the merged route are calculated again (the other routes have not changed).
+
+    Saving of doing route i and then route j in the same trip (a = last client of i, b = first client of j):
+        co2_empty * (d(a,0) + d(0,b) - d(a,b))                the truck does a -> b, not a -> 0 and 0 -> b
+        + co2_kg * load_j * (d(0,b) - d(a,b) - length_i)      the load of j now travels along i until a
+    It is the CO2 of the two separate routes minus the CO2 of the merged route, without going through the routes.
 
     Args:
         problem: Problem2 instance.
@@ -72,49 +39,74 @@ def clarke_wright(problem):
     Returns:
         List of routes, each one with the depot. e.g. [[0, 3, 1, 0], [0, 2, 0]].
     """
-    # 1. Calculate the distance matrix of the problem (only once, merge_saving uses it many times)
     problem.calculate_distance_matrix_km()
+    d = problem.distance_matrix_km
+    n = problem.n_clients()
 
-    # 2. Initial routes: one per client, [[0, 1, 0], [0, 2, 0], ..., [0, n, 0]]
-    routes = string_to_routes(flower_routes(problem))
+    # g of CO2 per km of the empty truck, and extra g per km for each kg of load
+    co2_empty = get_co2(1, 0, "truck", problem.include_tare, problem.include_build)
+    co2_kg = get_co2(1, 1, "truck", problem.include_tare, problem.include_build) - co2_empty
 
-    # 3. Savings of every pair of routes i < j: savings[(i, j)] = (saving, first_better)
-    #    Only the positive ones are stored, the others would never be chosen
-    savings = {}
-    for i in range(len(routes)):
-        for j in range(i + 1, len(routes)):
-            saving, first_better = merge_saving(problem, routes[i], routes[j])
-            if saving > 0:
-                savings[(i, j)] = (saving, first_better)
+    # 1. Initial routes: one per client (without the depot, it is added at the end)
+    #    For each route: first and last client, load (kg) and length (km from the depot to the last client)
+    routes = [[client] for client in range(1, n + 1)]
+    first = np.arange(1, n + 1)
+    last = np.arange(1, n + 1)
+    load = problem.demands_kg[1:].copy()
+    length = d[0, 1:].copy()
+    active = np.ones(n, dtype=bool)  # False when the route has been merged into another one
 
-    # 4. Repeat until no merge reduces the CO2
-    while savings:
-        # a. Best pair of routes
-        i, j = max(savings, key=lambda pair: savings[pair][0])
-        first_better = savings[(i, j)][1]
+    def merge_saving(i, j):
+        # saving of route i then route j; one of them can be an array of routes
+        a, b = last[i], first[j]
+        saving = (co2_empty * (d[a, 0] + d[0, b] - d[a, b])
+                  + co2_kg * load[j] * (d[0, b] - d[a, b] - length[i]))
+        allowed = active[i] & active[j] & (load[i] + load[j] <= problem.capacity) & (i != j)
+        return np.where(allowed, saving, -np.inf)
 
-        # b. Merge them in position i, without the depot in the middle
-        if first_better:
-            routes[i] = routes[i][:-1] + routes[j][1:]
-        else:
-            routes[i] = routes[j][:-1] + routes[i][1:]
-        # position j is left empty (not removed), so the other routes keep their position
-        routes[j] = None
+    # 2. savings[i, j] = saving of route i then route j (-inf if not allowed). Not symmetric: the order matters
+    every_route = np.arange(n)
+    savings = np.empty((n, n))
+    for i in range(n):
+        savings[i, :] = merge_saving(i, every_route)
 
-        # c. The savings of the pairs with route i or route j are not valid anymore
-        savings = {pair: value for pair, value in savings.items() if i not in pair and j not in pair}
+    # best merge of each row, to not look for the maximum in the whole matrix at each iteration
+    best_j = savings.argmax(axis=1)
+    best_saving = savings[every_route, best_j]
 
-        # d. Calculate again only the savings of the merged route with the other routes
-        for k in range(len(routes)):
-            if k == i or routes[k] is None:
-                continue
-            first, second = min(i, k), max(i, k)
-            saving, first_better = merge_saving(problem, routes[first], routes[second])
-            if saving > 0:
-                savings[(first, second)] = (saving, first_better)
+    while True:
+        # a. Best pair of routes. Stop when no merge reduces the CO2
+        i = best_saving.argmax()
+        j = best_j[i]
+        if best_saving[i] <= 0:
+            break
 
-    # 5. Return the routes, without the empty positions
-    return [route for route in routes if route is not None]
+        # b. Merge them in position i (length first, it uses the old last client of i)
+        length[i] += d[last[i], first[j]] + length[j] - d[0, first[j]]
+        routes[i] += routes[j]
+        last[i] = last[j]
+        load[i] += load[j]
+        active[j] = False
+
+        # c. Route j does not exist anymore, and the savings of the merged route have changed
+        savings[j, :] = -np.inf
+        savings[:, j] = -np.inf
+        savings[i, :] = merge_saving(i, every_route)
+        savings[:, i] = merge_saving(every_route, i)
+
+        # d. Update the best merge of each row
+        #    rows where the new saving with route i is better than their best one
+        better = savings[:, i] > best_saving
+        best_j[better] = i
+        best_saving[better] = savings[better, i]
+        #    rows i and j, and rows whose best merge was with i or j: look for the maximum again
+        again = (best_j == i) | (best_j == j)
+        again[[i, j]] = True
+        best_j[again] = savings[again].argmax(axis=1)
+        best_saving[again] = savings[again, best_j[again]]
+
+    # 3. Return the routes that still exist, with the depot
+    return [[0] + routes[i] + [0] for i in range(n) if active[i]]
 
 def routes_to_string(routes):
     # [[0, 3, 1, 0], [0, 2, 0]] -> [0, 3, 1, 0, 2, 0]
