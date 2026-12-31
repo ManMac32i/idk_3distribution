@@ -1,0 +1,278 @@
+\section{Scenario 3: two-echelon distribution}\label{sec:s3}
+% Code: src/solver/problem3.py (common code), src/solver/scenario3/ (one module per method)
+
+Trucks deliver the goods to refrigerators, and each client collects its goods at
+the nearest delivery point, a refrigerator or the depot. We have to decide where
+to open refrigerators and how to route the trucks between them.
+
+\subsection{Problem and assumptions}\label{sec:s3-problem}
+
+In this scenario puts together tactical and operatinal planning. The problem combines a facility location part with a vehicle routing one, the latter being devided between trucks routes to the intermediate refrigetators and the last mile client collection.\\
+
+We model a first semplified istance that considers candidates points for the facility location and than we extend the model to a more general non-linear formulation that allows free locations for the refrigerators within the bounding box given by the data. \\
+
+We make the following assumptions to model this scenario.
+
+\begin{itemize}
+  \item One day is modelled. Each open refrigerator receives one truck delivery, so its total
+        demand is at most the truck capacity $Q$
+  \item Clients go to the \emph{nearest} open delivery point, as stated in the brief. With equal
+        distances, any of them is allowed.
+  \item A bike can be used only if the demand is $\le 500$\,kg and the round trip is
+        $\le 6$\,km. Otherwise the client uses a car.
+  \item The depot is always a delivery point. Its cold storage is not counted, as in scenarios 1 and 2.
+  \item Refrigerators lie in the bounding box of the instance. They may coincide with a client.
+  \item The fleet is unlimited, and trucks come back to the depot empty.
+\end{itemize}
+
+The emissions function follows \eqref{eq:emissions}.
+The client's emissions can be expressed as 
+\begin{equation}\label{eq:gamma}
+  r_i^v\Bigl(E_v(\rho,0)+E_v\bigl(\rho,\tfrac{d_i}{r_i^v}\bigr)\Bigr)=\gamma_i^v\,\rho,
+  \qquad
+  \gamma_i^v=e_v\,(d_i+2\,r_i^v\,T_v)+2\,r_i^v\,b_v .
+\end{equation}
+Where $r_i^v=\lceil d_i/C_v\rceil$ is the number of round trips for client i with vehicle $v$ of capacity $C_v$.
+
+%To simplify the notation we use the parameters $\gamma_i^{\car}$ and $\gamma_i^{\bike}$ (g/km) that are constants: only the distance $\rho$ and the choice of the mode are variable.
+
+
+
+\subsection{Candidate sites}\label{sec:s3-candidates}
+
+The location-routing methods choose the refrigerators from a finite set of
+candidate sites. %The depot is always a candidate. A site may coincide with a client, which is a simplification.
+
+\subsubsection{Grid}\label{sec:s3-grid}
+% Code: src/solver/scenario3/candidates_grid.py. Details: docs/candidates_grid.md
+% TODO (code): grid_candidates does not add the depot; the solution methods have to do it.
+
+We cover the bounding box of all the points with square cells of side $c$, and
+the centre of each cell is a candidate. If the box measures
+$\ell_x\times\ell_y$, this gives
+$\lceil \ell_x/c\rceil\,\lceil \ell_y/c\rceil$ candidates. By default $c=3$ km, a
+value linked to the bicycle rule: a round trip of at most 6 km means that the
+refrigerator is at most 3 km away. Other values of $c$ are a sensitivity
+analysis.
+%CHECK 1km or 3km?
+
+\subsubsection{K-means}\label{sec:s3-kmeans}
+% TODO. Code: src/solver/scenario3/candidates_kmeans.py (not implemented yet)
+
+\subsection{Exact location-routing model}\label{sec:s3-milp}
+% TODO. Code: src/solver/scenario3/location_routing_gurobi.py (not implemented yet)
+% Opens refrigerators among the candidates and routes the trucks. Sets, variables, model.
+
+In this first formulation the refrigerators can only be opened at the candidate sites of
+Section~\ref{sec:s3-candidates}. All the distances are then known before solving, and the
+problem can be written as a mixed-integer linear problem (MILP).
+
+Let $\N=\{1,\dots,n\}$ be the set of clients, where client $i$ has coordinates $p_i$ (km) and
+demand $d_i>0$ (t), and let $0$ be the depot. Let $\K$ be the set of candidate sites, without the
+depot, which is already a delivery point. We define the set of delivery points as
+$\Sset=\{0\}\cup\K$ and the truck arcs as $\A=\{(u,v)\in\Sset^2: u\ne v\}$.
+
+\subsubsection{Parameters}
+The following quantities are computed from the data:
+\begin{itemize}
+    \item $\delta_{is}$, $i\in\N,\,s\in\Sset$: distance from client $i$ to delivery point $s$ (km).
+    \item $w_{uv}$, $(u,v)\in\A$: distance between delivery points $u$ and $v$ (km).
+    \item $c_{is}$, $i\in\N,\,s\in\Sset$: emissions of client $i$ if it collects its goods at $s$ (g).
+\end{itemize}
+Since $\delta_{is}$ is known, the transport mode of client $i$ towards $s$ is also known. With
+$\gamma_i^v$ defined in \eqref{eq:gamma} and $\bar r=6$ km the maximum round trip by bike, we have
+\begin{equation}\label{eq:m-cost}
+  c_{is}=
+  \begin{cases}
+    \gamma_i^{\bike}\,\delta_{is} & \text{if } d_i\le 0.5 \text{ and } 2\,\delta_{is}\le\bar r,\\
+    \gamma_i^{\car}\,\delta_{is}  & \text{otherwise.}
+  \end{cases}
+\end{equation}
+The rule for the choice of the vehicle is therefore applied before solving.
+
+\subsubsection{Variables}
+\begin{itemize}
+    \item $y_k \in \{0,1\}$, $k\in\K$: 1 if a refrigerator is opened at site $k$.
+    \item $x_{is} \in \{0,1\}$, $i\in\N,\,s\in\Sset$: 1 if client $i$ uses delivery point $s$.
+    \item $a_{uv} \in \{0,1\}$, $(u,v)\in\A$: 1 if a truck drives from $u$ to $v$.
+    \item $f_{uv} \ge 0$, $(u,v)\in\A$: load on the arc $(u,v)$ (t).
+\end{itemize}
+
+We write $D_k=\sum_{i\in\N}d_i\,x_{ik}$ for the demand of refrigerator $k$, and $y_0=1$ because the
+depot is always open.
+
+\subsubsection{Objective and constraints}
+We minimise the emissions of the clients, of the trucks and of the refrigerators, which emit
+$\varphi=42$ g per tonne kept cold during one day:
+\begin{equation}\label{eq:m-obj}
+  \min\ \sum_{i\in\N}\sum_{s\in\Sset}c_{is}\,x_{is}
+  + \sum_{(u,v)\in\A}w_{uv}\Bigl[(e_\truck T_\truck+b_\truck)\,a_{uv}+e_\truck\,f_{uv}\Bigr]
+  +\varphi\sum_{k\in\K}D_k
+\end{equation}
+
+
+\paragraph{Assignment and nearest delivery point.}
+\begin{align}
+  & \textstyle\sum_{s\in\Sset}x_{is}=1 && i\in\N \label{c:m-assign}\\
+  & x_{ik}\le y_k && i\in\N,\ k\in\K \label{c:m-open}\\
+  & y_k\le\textstyle\sum_{i\in\N}x_{ik} && k\in\K \label{c:m-nonempty}\\
+  & \textstyle\sum_{s\in\Sset:\,\delta_{is}\le\delta_{it}}x_{is}\ge y_t && i\in\N,\ t\in\Sset \label{c:m-near}
+\end{align}
+%Each client uses one delivery point \eqref{c:m-assign}, which has to be open \eqref{c:m-open}, and an open refrigerator serves at least one client \eqref{c:m-nonempty}. Constraint \eqref{c:m-near} imposes the \emph{nearest} point: if $t$ is open, client $i$ has to use a point that is not farther than $t$. For $t=0$ it means that a client never uses a refrigerator farther than the depot, so the corresponding variables $x_{is}$ can be removed before solving.
+
+\paragraph{Truck routes.}
+\begin{align}
+  & \textstyle\sum_{v\ne k}a_{kv}=y_k,\qquad \sum_{v\ne k}a_{vk}=y_k && k\in\K \label{c:m-degree}\\
+  & \textstyle\sum_{k\in\K}a_{0k}=\sum_{k\in\K}a_{k0} && \label{c:m-depot}\\
+  & f_{uv}\le Q\,a_{uv} && (u,v)\in\A \label{c:m-cap}\\
+  & \textstyle\sum_{u\ne k}f_{uk}-\sum_{v\ne k}f_{kv}=D_k && k\in\K \label{c:m-flow}\\
+  & f_{k0}=0 && k\in\K \label{c:m-empty}
+\end{align}
+%Each open refrigerator is visited exactly once and the closed ones are not visited \eqref{c:m-degree}, and as many trucks leave the depot as come back \eqref{c:m-depot}. The goods travel only on the arcs that are used, within the truck capacity \eqref{c:m-cap}. By \eqref{c:m-flow} the load decreases by $D_k$ at each refrigerator, and by \eqref{c:m-empty} the trucks come back empty. Since $D_k>0$ for every open refrigerator, the load is strictly decreasing along a route. A cycle that does not contain the depot is then impossible, so no other subtour elimination constraint is needed.
+
+The solution is optimal only with respect to
+the candidate set. If the candidates lie in the bounding box of the instance, it is also a feasible
+solution of the model with free locations of Section~\ref{sec:s3-conic}. It therefore gives an upper bound on the optimum of that model and can be used as its starting solution.
+
+With $|\K|$ candidates there are $|\K|(|\K|+1)$ truck arcs, so the size of the model grows
+quadratically with the number of candidates. For this reason we use it only on the small instances,
+and the choice of the candidate set is a compromise between the quality of the solution and the computation time.
+
+
+\subsection{Non-linear model with free locations}\label{sec:s3-conic}
+% TODO. Code: src/solver/scenario3/conic_gurobi.py (not implemented yet)
+% The coordinates of the refrigerators are continuous variables, so no candidates are needed.
+
+Let $\mathcal{N}=\{1,\dots,n\}$ be the set of clients and $\mathcal{K}=\{1,\dots,m\}$ the refrigerators lables. We set $m=n$ that is always large enough, since every client is served by one delivery point. We define the set of delivery points as $\mathcal{S}=\{0\}\cup\mathcal{K}$ and the trucks arcs are $\mathcal{A}=\{(u,v)\in\mathcal{S}^2: u\ne v\}$.
+Clients that can use a bike are defined by the subset $\mathcal{N}^{bike}=\{i\in\mathcal{N}: d_i\le 0.5\}$. \\
+$[\underline X,\overline X]\times[\underline Y,\overline Y]$ is bounding box of the isntance, with $W$ being the diagonal and $\Delta_i$ the distance from $p_i$ to the farthest corner of the box
+
+\subsubsection{Variables}
+\begin{itemize}
+    \item $z_k=(X_k,Y_k) \in \text{box}$, $k\in\K$: coordinates of refrigerator $k$ (km).
+    \item $y_k \in \{0,1\}$, $k\in\K$: 1 if refrigerator $k$ is open.
+    \item $x_{is} \in \{0,1\}$, $i\in\N,\,s\in\Sset$: 1 if client $i$ uses delivery point $s$.
+    \item $h_i \in \{0,1\}$, $i\in\Nb$: mode: 1 if client $i$ goes by bike, 0 by car.
+    \item $\delta_{ik} \ge 0$, $i\in\N,\,k\in\K$: distance from client $i$ to refrigerator $k$ (km).
+    \item $\rho_i \in [0,\delta_{i0}]$, $i\in\N$: distance from client $i$ to its delivery point (km).
+    \item $\varepsilon_i \ge 0$, $i\in\N$: emissions of client $i$ (g).
+    \item $a_{uv} \in \{0,1\}$, $(u,v)\in\A$: 1 if a truck drives from $u$ to $v$.
+    \item $f_{uv} \ge 0$, $(u,v)\in\A$: load on the arc $(u,v)$ (t).
+    \item $\ell_{uv} \ge 0$, $(u,v)\in\A$: km driven on $(u,v)$: its length if used, 0 otherwise.
+\end{itemize}
+
+We write $D_k=\sum_{i\in\N}d_i\,x_{ik}$ for the demand of refrigerator $k$ and $z_0=p_0$ for the (fixed) position of the depot.
+
+\subsubsection{Objective and constraints}
+\begin{equation}\label{obj}
+  \min\ \sum_{i\in\N}\varepsilon_i
+  + \sum_{(u,v)\in\A}\Bigl[(e_\truck T_\truck+b_\truck)\,\ell_{uv}    +e_\truck\,\ell_{uv}\,f_{uv}\Bigr]
+  +\varphi\sum_{k\in\K}D_k
+\end{equation}
+
+\paragraph{Assignment.}
+\begin{align}
+  & \textstyle\sum_{s\in\Sset}x_{is}=1 && i\in\N \label{c:assign}\\
+  & x_{ik}\le y_k && i\in\N,\ k\in\K \label{c:open}\\
+  & y_k\le\textstyle\sum_{i\in\N}x_{ik} && k\in\K \label{c:nonempty}
+\end{align}
+
+\paragraph{Distances and nearest delivery point.}
+\begin{align}
+  & \delta_{ik}^2=(X_k-p_i^x)^2+(Y_k-p_i^y)^2 && i\in\N,\ k\in\K \label{c:dist}\\
+  & \rho_i=\delta_{i0}\,x_{i0}+\textstyle\sum_{k\in\K}\delta_{ik}\,x_{ik} && i\in\N \label{c:rho}\\
+  & \rho_i\le\delta_{ik}+\delta_{i0}\,(1-y_k) && i\in\N,\ k\in\K \label{c:near}\\
+  & \rho_i\le\delta_{i0} && i\in\N \label{c:neardepot}
+\end{align}
+
+\paragraph{Transport mode and client emissions.}
+\begin{align}
+  & 2\rho_i\le\bar r+2\delta_{i0}\,(1-h_i) && i\in\Nb \label{c:bike}\\
+  & h_i=0 && i\in\N\setminus\Nb \label{c:nobike}\\
+  & \varepsilon_i=\rho_i\,\bigl[\gamma_i^{\car}\,(1-h_i)+\gamma_i^{\bike}\,h_i\bigr]
+     && i\in\N \label{c:eps}
+\end{align}
+The constants $\gamma_i^{\car}$ and $\gamma_i^{\bike}$ are those of \eqref{eq:gamma}: they include the
+empty outbound leg and all the round trips.
+
+\paragraph{Truck routes.}
+\begin{align}
+  & \textstyle\sum_{v\ne k}a_{kv}=y_k,\qquad \sum_{v\ne k}a_{vk}=y_k && k\in\K \label{c:degree}\\
+  & \textstyle\sum_{k\in\K}a_{0k}=\sum_{k\in\K}a_{k0} && \label{c:depot}\\
+  & f_{uv}\le Q\,a_{uv} && (u,v)\in\A \label{c:cap}\\
+  & \textstyle\sum_{u\ne k}f_{uk}-\sum_{v\ne k}f_{kv}=D_k && k\in\K \label{c:flow}\\
+  & f_{k0}=0 && k\in\K \label{c:empty}\\
+  & \norm{z_u-z_v}_2\le\ell_{uv}+W\,(1-a_{uv}) && (u,v)\in\A \label{c:length}
+\end{align}
+
+\subsubsection{Linearization}
+Equations \eqref{c:rho} and \eqref{c:eps} contain products of a binary and a continuous variable.
+For the implementation they can be replaced by linear inequalities, without changing the optimum.
+
+Replace \eqref{c:rho} by
+\begin{align}
+  & \rho_i\ge\delta_{ik}-\Delta_i\,(1-x_{ik}) && i\in\N,\ k\in\K \label{c:rholow}\\
+  & \rho_i\ge\delta_{i0}\,x_{i0} && i\in\N \label{c:rhodepot}
+\end{align}
+
+Replace \eqref{c:eps} by
+\begin{align}
+  & \varepsilon_i\ge\gamma_i^{\bike}\,\rho_i && i\in\Nb \label{c:ebike}\\
+  & \varepsilon_i\ge\gamma_i^{\car}\,\rho_i
+     -\tfrac{\bar r}{2}\,(\gamma_i^{\car}-\gamma_i^{\bike})\,h_i && i\in\Nb \label{c:ecar}\\
+  & \varepsilon_i\ge\gamma_i^{\car}\,\rho_i && i\in\N\setminus\Nb \label{c:ecaronly}
+\end{align}
+
+After the linearization there are still two non-linear constraints and a non-linearity in the objective. The model is a non-convex mixed-integer quadratic problem.\\
+Constraint \eqref{c:length} represents a second-order-cone (SOC), however \eqref{c:dist} remains non-convex since the equality cannot be replaced by an inequality (it would relax the \textit{nearest} point request). The objective presents a non-linearity due to the variable's product $\ell_{uv}f_{uv}$ (bilinear, non-convex).
+
+\subsection{Metaheuristic}\label{sec:s3-meta}
+% TODO. Code: src/solver/scenario3/location_routing_metaheuristic.py (not implemented yet)
+% Same problem and inputs as the exact location-routing model, for the large instances.
+
+\subsection{Results}\label{sec:s3-results}
+% TODO: grid vs k-means candidates; exact vs metaheuristic; exact model as a reference.
+% Instances 3 and 5 are small enough to try the exact methods.
+
+Table~\ref{tab:s3} compares the two heuristics on the 12 instances: the modified
+Clarke-Wright algorithm, and the simulated annealing that starts from its solution. Both
+use the candidate sites on the grid, with 1 km cells.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Scenario 3 emissions on the 1 km grid, with empty weight (100 kg) and with truck
+building emissions. ``Open'' is the number of open refrigerators. The last column is the
+reduction from Clarke-Wright to simulated annealing (one run per instance).}\label{tab:s3}
+\begin{tabular}{rrrrrrrrrr}
+\toprule
+& & \multicolumn{3}{c}{Clarke-Wright} & \multicolumn{4}{c}{Simulated annealing} & \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+Inst. & Clients & kg of \COtwo{} & Open & Trips & kg of \COtwo{} & Open & Trips & Time (s) & Red. (\%) \\
+\midrule
+1 & 31 & 100.50 & 24 & 9 & 100.42 & 19 & 6 & 97 & 0.1 \\
+2 & 59 & 191.04 & 45 & 16 & 187.71 & 37 & 12 & 152 & 1.7 \\
+3 & 30 & 96.90 & 10 & 6 & 96.33 & 7 & 5 & 89 & 0.6 \\
+4 & 49 & 105.05 & 21 & 12 & 105.05 & 21 & 12 & 112 & 0.0 \\
+5 & 18 & 36.70 & 14 & 7 & 36.48 & 12 & 4 & 73 & 0.6 \\
+6 & 59 & 133.58 & 38 & 18 & 129.32 & 28 & 14 & 127 & 3.2 \\
+7 & 100 & 386.97 & 61 & 21 & 379.72 & 35 & 15 & 214 & 1.9 \\
+8 & 100 & 448.75 & 66 & 25 & 441.68 & 42 & 18 & 214 & 1.6 \\
+9 & 100 & 376.98 & 42 & 19 & 371.15 & 30 & 14 & 197 & 1.5 \\
+10 & 100 & 255.63 & 67 & 23 & 249.33 & 37 & 16 & 198 & 2.5 \\
+11 & 3\,000 & 4\,738.93 & 185 & 162 & 4\,724.24 & 158 & 147 & 5\,846 & 0.3 \\
+12 & 4\,000 & 1\,924.04 & 170 & 62 & 1\,846.53 & 61 & 46 & 8\,133 & 4.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Simulated annealing reduces the emissions by up to about 4\%. In all the instances except
+instance 4, where it finds no improvement, it opens fewer refrigerators and uses fewer truck
+trips. In instances 11 and 12 many refrigerators are full, so many clients do not go to the
+nearest one: 2\,266 of 3\,000 and 1\,327 of 4\,000 in the simulated annealing solutions.
+
+\paragraph{Next steps.} After this preliminary report, we plan to run the same heuristics
+with the k-means candidate sites and compare them with the grid. We will also solve the
+exact model on the small instances, starting with instances 3 and 5, and use it as a
+reference to measure how far the heuristics are from the optimum.

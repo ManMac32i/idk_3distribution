@@ -1,0 +1,95 @@
+\section{Data and assumptions}\label{sec:data}
+% Code: src/problem.py, src/client.py, src/helpers/
+
+\subsection{Instances}\label{sec:instances}
+
+An instance has one depot (node $0$) and $n$ clients (nodes $1,\dots,n$). Client
+$i$ has a demand $d_i$, and $C$ is the truck capacity given with the instance.
+Distances $w_{ij}$ are Euclidean. The coordinates are in hectometres and we
+convert every distance to kilometres. Table~\ref{tab:instances} describes the
+12 instances; $\lceil \sum_i d_i/C\rceil$ is a lower bound on the number of
+truck trips in scenario 2.
+
+\begin{table}[H]
+\centering
+\caption{The 12 instances.}\label{tab:instances}
+\begin{tabular}{rrrrr}
+\toprule
+Instance & Clients $n$ & Capacity $C$ (kg) & Total demand (kg) & $\lceil \sum_i d_i/C\rceil$ \\
+\midrule
+1 & 31 & 10\,000 & 41\,000 & 5 \\
+2 & 59 & 10\,000 & 82\,900 & 9 \\
+3 & 30 & 10\,000 & 41\,200 & 5 \\
+4 & 49 & 10\,000 & 60\,900 & 7 \\
+5 & 18 & 16\,000 & 31\,000 & 2 \\
+6 & 59 & 12\,000 & 113\,400 & 10 \\
+7 & 100 & 14\,090 & 152\,030 & 11 \\
+8 & 100 & 18\,420 & 195\,030 & 11 \\
+9 & 100 & 20\,430 & 209\,990 & 11 \\
+10 & 100 & 12\,970 & 135\,920 & 11 \\
+11 & 3\,000 & 10\,000 & 2\,026\,600 & 203 \\
+12 & 4\,000 & 15\,000 & 679\,800 & 46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Base-case parameters}\label{sec:parameters}
+% Code: src/helpers/configuration.py
+
+Table~\ref{tab:parameters} gives the parameters of each vehicle $v$. The
+refrigerators of scenario 3 emit 42 g of \COtwo{} to keep one tonne cold during
+one day.
+
+\begin{table}[H]
+\centering
+\caption{Vehicle parameters. The first three rows come from the subject. The
+empty weight was given later by the professor, and the lifespan is our own
+assumption.}
+\label{tab:parameters}
+\begin{tabular}{llrrr}
+\toprule
+& & Truck & Car & Bicycle \\
+\midrule
+$e_v$ & Transport emissions (g/(t\,km)) & 311 & 772 & 0 \\
+$C_v$ & Capacity (kg) & 21\,000 & 1\,500 & 100 \\
+$B_v$ & Building emissions (g) & 15\,000\,000 & 600\,000 & 96\,000 \\
+\midrule
+$T_v$ & Empty weight (kg) & 100 & 100 & 20 \\
+$L_v$ & Lifespan (km) & 1\,000\,000 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We assume a truck lifespan of 1\,000\,000 km. Previous studies report values of
+up to one million km~\cite{ramshankar2023}, and the ICCT uses about 900\,000 km
+for a 12 t truck and 1\,300\,000 km for a 40 t truck~\cite{icct2023}.
+
+The construction of the trucks is part of the base case, as required by the
+subject, so it is included in scenarios 2 and 3. The construction of cars,
+bicycles and refrigerators is optional in the subject, and we do not include it.
+
+\paragraph{Truck capacity.} The subject gives a 21 t truck, but every instance
+file has its own capacity. We use the capacity $C$ of the instance.
+
+\paragraph{Choice between bicycle and car.} A client uses a bicycle if and only
+if its demand is at most 500 kg and its round trip is at most 6 km. Otherwise it
+uses a car.
+
+\subsection{Emission model}\label{sec:emissions}
+% Code: src/helpers/co2_calculation.py
+
+All scenarios use the same function. A vehicle $v$ that carries $q$ tonnes over
+$w$ kilometres emits
+\begin{equation}\label{eq:emissions}
+E_v(w,q)=w\,\big(e_v\,(T_v+q)+b_v\big)
+\qquad\text{grams of \COtwo{}},
+\end{equation}
+with $T_v$ in tonnes. The two terms that do not depend on the load are
+assumptions that can be switched off:
+\begin{itemize}[nosep]
+\item \textbf{Empty weight} (\texttt{include\_tare}): the weight of the empty
+vehicle also emits. Without it, $T_v=0$.
+\item \textbf{Building emissions} (\texttt{include\_build}): the emissions of
+building the vehicle are spread over its lifespan, $b_v=B_v/L_v$. Without it,
+$b_v=0$. For the truck, $b_\truck=15$ g/km.
+\end{itemize}

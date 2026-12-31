@@ -1,0 +1,67 @@
+\section{Scenario 1: clients drive to the depot}\label{sec:s1}
+% Code: src/solver/problem1.py
+
+Every client goes to the depot, collects its goods and returns back. There is
+nothing to optimise: the emissions follow directly from the data.
+
+\subsection{Model}\label{sec:s1-model}
+
+\paragraph{Vehicle.} Client $i$, at distance $w_{0i}$ from the depot, uses
+\[
+v_i=\begin{cases}
+\bike & \text{if } d_i\le 500\text{ kg and } 2w_{0i}\le 6\text{ km},\\
+\car & \text{otherwise.}
+\end{cases}
+\]
+
+\paragraph{Number of trips.} A demand above the vehicle capacity needs several
+round trips, $k_i=\lceil d_i/C_{v_i}\rceil$. We assume that each one carries the
+same load $d_i/k_i$.
+%without loss of generality (maybe add a little proof)
+
+\paragraph{Total emissions.} The vehicle is empty on the way to the depot and
+loaded on the way back. With the function $E_v$ of~\eqref{eq:emissions},
+\[
+Z_1=\sum_{i=1}^{n}k_i\Big(E_{v_i}(w_{0i},0)+E_{v_i}\big(w_{0i},d_i/k_i\big)\Big).
+\]
+
+\subsection{Results}\label{sec:s1-results}
+
+\begin{table}[H]
+\centering
+\caption{Scenario 1 emissions, without building emissions.}\label{tab:s1}
+\begin{tabular}{rrrrr}
+\toprule
+& & & \multicolumn{2}{c}{Emissions (kg of \COtwo{})} \\
+\cmidrule(l){4-5}
+Instance & Clients & By bicycle & With empty weight & Without empty weight \\
+\midrule
+1 & 31 & 2 & 228.66 & 188.20 \\
+2 & 59 & 3 & 448.68 & 370.51 \\
+3 & 30 & 0 & 219.88 & 182.23 \\
+4 & 49 & 5 & 227.11 & 187.59 \\
+5 & 18 & 0 & 72.03 & 60.82 \\
+6 & 59 & 1 & 235.74 & 200.32 \\
+7 & 100 & 5 & 935.60 & 770.15 \\
+8 & 100 & 7 & 1\,090.06 & 912.06 \\
+9 & 100 & 26 & 834.48 & 699.22 \\
+10 & 100 & 20 & 582.89 & 472.70 \\
+11 & 3\,000 & 578 & 7\,867.86 & 6\,127.68 \\
+12 & 4\,000 & 13 & 9\,935.73 & 4\,559.45 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Effect of the empty weight.} The empty weight of the car, 100 kg,
+counts on both ways of each trip. In instances 1 to 10 it increases the
+emissions by 18\% to 23\%, and in instance 11 by 28\%. In instance 12 the
+emissions more than double (+118\%), because the average demand is only 170 kg:
+the cars travel almost empty, so their own weight matters more.
+
+\paragraph{Clients by bicycle.} Few clients can use a bicycle, because they must
+be close to the depot and also have a small demand. In instance 6, 44 of the
+59 clients are close enough, but only one of them has a demand of at most
+500 kg. In instance 12 all the demands are small enough, but only 13 of the
+4\,000 clients are close enough. The highest shares are in instances 9 (26\%),
+10 (20\%) and 11 (19\%). These clients emit nothing, but they have small demands
+and short trips, so the total changes little.

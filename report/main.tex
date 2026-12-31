@@ -1,0 +1,199 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------
+% Page size and margins
+% ---------------------------------------------------------------
+\usepackage[a4paper,top=3cm,bottom=3cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+% ---------------------------------------------------------------
+% Packages
+% ---------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{tcolorbox}
+\usepackage{wrapfig}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{multicol}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage[backend=biber,style=numeric]{biblatex}
+\usepackage{csquotes}
+\usepackage{pdflscape}
+\usepackage{indentfirst}
+\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{makecell}
+\usepackage{fancyvrb}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{tikz}
+
+% ---------------------------------------------------------------
+% Colours
+% ---------------------------------------------------------------
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\definecolor{munsell}{rgb}{0.0, 0.60, 0.69}
+\definecolor{ceruleanblue}{rgb}{0.16, 0.32, 0.75}
+\definecolor{gamboge}{rgb}{0.89, 0.61, 0.06}
+
+\addbibresource{bibliography.bib}
+
+% ---------------------------------------------------------------
+% Code listings (Python)
+% ---------------------------------------------------------------
+\lstdefinestyle{mystyle}{
+    language=Python,
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+}
+\lstset{style=mystyle}
+\lstset{emph={True,False,None},emphstyle={\color{ceruleanblue}}}
+\lstset{emph=[2]{np,numpy,gp,gurobipy,random},emphstyle={[2]\color{munsell}}}
+\lstset{emph=[3]{zeros,array,argmin,argmax,append},emphstyle={[3]\color{gamboge}}}
+
+% ---------------------------------------------------------------
+% Theorems and remarks
+% ---------------------------------------------------------------
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% ---------------------------------------------------------------
+% Logos: put the files in images/. Until they exist, a labelled
+% box is drawn instead so the document still compiles.
+% ---------------------------------------------------------------
+\newcommand{\logo}[3]{%
+  \IfFileExists{images/#1}%
+    {\includegraphics[height=#2]{images/#1}}%
+    {\fbox{\parbox[c][#2][c]{2.8cm}{\centering\footnotesize #3}}}}
+
+% ---------------------------------------------------------------
+% Project data (edit here)
+% ---------------------------------------------------------------
+\newcommand{\authorA}{Alice Perucca}
+\newcommand{\authorB}{Gaia Andreani}
+\newcommand{\authorC}{Ines Torres}
+\newcommand{\authorD}{Llum Fuster-Palà}
+\newcommand{\authorE}{Manuel Macis}
+\newcommand{\repoURL}{https://github.com/ManMac32i/idk_3distribution}
+
+% ---------------------------------------------------------------
+% Notation shared by all sections
+% ---------------------------------------------------------------
+\newcommand{\COtwo}{CO\textsubscript{2}}
+\newcommand{\truck}{\mathrm{truck}}
+\newcommand{\car}{\mathrm{car}}
+\newcommand{\bike}{\mathrm{bike}}
+
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\K}{\mathcal{K}}
+\newcommand{\Sset}{\mathcal{S}}
+\newcommand{\A}{\mathcal{A}}
+\newcommand{\Nb}{\mathcal{N}^{bike}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\providecommand{\COtwo}{CO$_2$}
+\providecommand{\truck}{\mathrm{truck}}
+\providecommand{\car}{\mathrm{car}}
+\providecommand{\bike}{\mathrm{bike}}
+
+
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\captionsetup{justification=justified, singlelinecheck=false}
+\setlength{\parindent}{2em}
+
+\begin{document}
+
+% ===============================================================
+% TITLE PAGE
+% ===============================================================
+\begin{titlepage}
+\setlength{\headheight}{60pt}
+\setlength{\parskip}{20pt}
+\setlength{\parindent}{0cm}
+
+\thispagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\logo{logo_uga.png}{1.6cm}{UGA logo}}
+\fancyhead[R]{\logo{logo_ensimag.png}{1.6cm}{Ensimag logo}}
+
+\centering
+\vspace*{1cm}
+{\bfseries\LARGE Université Grenoble Alpes \par}
+\vspace{0.6cm}
+{\scshape\Large Grenoble INP -- Ensimag \par}
+\vspace{2cm}
+{\scshape\Huge Distribution Strategies\\ and \COtwo{} Emissions\par}
+\vspace{0.8cm}
+{\Large Subject 3: Direct collection, vehicle routing\\ and two-echelon distribution of perishable goods \par}
+\vspace{2cm}
+{\itshape\Large Transport Logistics and Operations Research \par}
+\vfill
+{\Large
+\authorA\\
+\authorB\\
+\authorC\\
+\authorD\\
+\authorE\\
+\par}
+\vfill
+{\large January 2027 \par} % TODO: check the submission date
+\end{titlepage}
+
+% ===============================================================
+% HEADER AND FOOTER FOR THE REST OF THE DOCUMENT
+% ===============================================================
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{14pt}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small Distribution strategies and \COtwo{} emissions}
+\fancyhead[R]{\small Subject 3 -- TLOR}
+\fancyfoot[C]{\thepage}
+
+\tableofcontents
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_data_assumptions}
+\input{sections/03_scenario1_drive}
+\input{sections/04_scenario2_routing}
+\input{sections/05_scenario3_two_echelon}
+\input{sections/06_comparison}
+\input{sections/07_conclusions}
+
+\newpage
+%\printbibliography[heading=bibintoc]
+
+\newpage
+\appendix
+
+\end{document}
