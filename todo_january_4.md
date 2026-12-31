@@ -31,13 +31,13 @@ Every number in the report depends on these. Do not start long runs before they 
 ## 2. Code
 
 ### Blocking
-- [ ] **C1. (must) Fix the import error on `main`.** Since commit `1f332f7`, `import src` fails, so no script runs: `scenario3/__init__.py` imports `solve_conic`, but `conic_gurobi.py` now defines `solve_gurobi`.
+-~~ [ ] **C1. (must) Fix the import error on `main`.** Since commit `1f332f7`, `import src` fails, so no script runs: `scenario3/__init__.py` imports `solve_conic`, but `conic_gurobi.py` now defines `solve_gurobi`.~~
 - [ ] **C2. (must) Set the final parameters** in `src/helpers/configuration.py` (D1, D3) and remove the two "Todo" notes. ⚠️
 
 ### Results
 - ~~[ ] **C3. (must) Scenario 1:** recompute the 12 instances if D1 changes the car tare (takes seconds).~~ ⚠️
 - [ ] **C4. (must) Scenario 2, Gurobi:** results exist for instances 1-10 with tare 100 kg and construction included. Rerun if D1, D2 or D3 changes them. ⚠️
-- [ ] **C5. (must) Scenario 2, simulated annealing:** the only saved run is instance 5, with the old 10,000 kg tare. Run it with the final parameters on a few small instances, at least 1 and 5. ⚠️
+- ~~ [ ] **C5. (must) Scenario 2, simulated annealing:** the only saved run is instance 5, with the old 10,000 kg tare. Run it with the final parameters on a few small instances, at least 1 and 5. ⚠️~~
 - [ ] **C6. (must if D5 = heuristic) Scenario 2, instances 11 and 12:** the Clarke-Wright code of Scenario 3 can be reused. In a test it solved instance 11 in about 3.5 minutes; instance 12 is slower and not confirmed. ⚠️
 - [ ] **C7. (must) Scenario 3, Clarke-Wright and simulated annealing:** results exist for all 12 instances (grid 1 km, tare 100 kg, construction included). Rerun if D1-D4 change them. **Simulated annealing takes about 4.3 hours in total**, almost all for 11 and 12. ⚠️
 - [ ] **C8. (must) Comparison table:** rerun `experiments/scenarios_comparison_analysis.py` last. Result folders are hardcoded there (`truckTare_100`, `levelLoop_500`), and new results are saved one level above, so move the files or change the paths. ⚠️
@@ -80,7 +80,7 @@ For January 4 the report can describe the model without results.
 ### Section 4: Scenario 2
 - [ ] **R11. (must)** Differences with the paper: summarise `docs/smsa_scenario2.md`.
 - [ ] **R12. (must)** Definition of "success" in the choice of the rule: the code no longer counts accepted moves that leave the cost unchanged. The report counts all accepted moves.
-- [ ] **R13. (must)** Results table: fill in all instances and replace the two existing rows, which use a 10,000 kg tare. Update the caption and the gap: the new runs stop at 1%, not 0%. ⚠️ C4, C5
+- ~~[ ] **R13. (must)** Results table: fill in all instances and replace the two existing rows, which use a 10,000 kg tare. Update the caption and the gap: the new runs stop at 1%, not 0%. ⚠️ C4, C5~~
 - [ ] **R14. (must if C6 is done)** Describe Clarke-Wright as a third method for the large instances. ⚠️ C6
 - [ ] **R15. (must)** Figure with the routes of instance 5. ⚠️ C9
 - [ ] **R16. (optional)** Gurobi with and without the optional cuts. For January 4, remove the empty subsection.
