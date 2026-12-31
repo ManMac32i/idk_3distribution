@@ -140,7 +140,7 @@ def solve_clarke_wright(problem):
         "method":        "clarke_wright",
         "include_tare":  problem.include_tare,
         "include_build": problem.include_build,
-        "runtime":       round(runtime, 2),
+        "runtime":       round(runtime, 4),
         "obj_val_g":     round(float(sum(problem.route_co2(route)[0] for route in routes)), 2),
         "n_trips":       len(routes),
     }
