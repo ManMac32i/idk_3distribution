@@ -28,7 +28,7 @@ def pipeline_scenarios_comparison():
       found none within the time limit) is skipped, so that instance has no scenario 2 row in the summary.
     """
     scenario_method_map = {1: ['classic'],
-                           2: ['gurobi'],
+                           2: ['gurobi', 'clarke_wright'],
                            3: ['clarkeWright_grid', 'sa_joint_grid']}
     scenario_class_map = {1: Problem1, 2: Problem2, 3: Problem3}
     scenario_tare_map = {1: True, 2: True, 3: True}

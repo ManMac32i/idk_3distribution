@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from ..problem import Problem
 from ..helpers.configuration import RESULTS_FOLDERS, VEHICLE_WEIGHTS
-from .scenario2 import gurobi, simulated_annealing
+from .scenario2 import gurobi, simulated_annealing, clarke_wright
 
 class Problem2(Problem):
     """
@@ -126,7 +126,7 @@ class Problem2(Problem):
                  LevelLoop=5000,
                  operators=("swap", "relocation", "2-opt"),
                  omega=1000,
-                 method='bad',
+                 method='flower',
                  seed=23,
                  verbose=False,
                  test_mode=True,
@@ -147,6 +147,31 @@ class Problem2(Problem):
 
         return {
             "solution": solution,
+            "objective_value": meta["obj_val_g"],
+            "meta": meta,
+        }
+
+    def solve_clarke_wright(self,
+                            verbose=False,
+                            test_mode=True,
+                            results_fname_prefix='clarke_wright',
+                            save_results=True):
+        """Solve with Clarke and Wright (scenario2/clarke_wright.py) and save the result.
+
+        Returns a dict with "solution" (DataFrame i, j, q), "fpath" (path of the CSV, None if not saved),
+        "objective_value" (g of CO2) and "meta".
+        """
+        solution, meta = clarke_wright.solve_clarke_wright(self)
+
+        path = None
+        if save_results:
+            path = self.save_solution_csv(solution, meta, results_fname_prefix, test_mode)
+            if verbose:
+                print(f"Results saved to {path}")
+
+        return {
+            "solution": solution,
+            "fpath": path,
             "objective_value": meta["obj_val_g"],
             "meta": meta,
         }

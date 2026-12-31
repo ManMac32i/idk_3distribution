@@ -5,3 +5,4 @@
 # A method may return more after these two (e.g. gurobi.solve_gurobi also returns a log summary).
 from .gurobi import solve_gurobi
 from .simulated_annealing import solve_sa
+from .clarke_wright import solve_clarke_wright

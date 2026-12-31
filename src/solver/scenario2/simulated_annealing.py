@@ -8,10 +8,10 @@ zeros (depot) separate the truck trips; two consecutive zeros are an empty trip.
 - simulated_annealing(problem, ...): the SMSA with the hybrid exchange rule (swap, relocation, 2-opt).
 """
 
-from ...helpers.string_model import string_to_routes
+from ...helpers.string_model import string_to_routes, string_to_arcs
 from ...helpers import simulated_annealing as sa
+from .clarke_wright import flower_routes, clarke_wright_string
 import time
-import pandas as pd
 
 def string_cost(problem, S, omega):
     """Objective H(S) of a string solution
@@ -36,24 +36,6 @@ def string_cost(problem, S, omega):
         cost += co2
     cost += omega * penalization
     return cost
-
-def basic_bad_solution(problem):
-    """Trivial initial solution: one trip per client, S = [0, 1, 0, 2, 0, ..., n, 0].
-
-    Always feasible (if no client demand exceeds the truck capacity) but bad.
-    It fixes the length of the string for the whole SA: n + 1 zeros, i.e. up to n trips.
-
-    Args:
-        problem: Problem2 instance.
-
-    Returns:
-        String solution as a list of node labels (0 = depot, 1..n = clients).
-    """
-    bad_solution = [0]
-    for i in range(len(problem.clients)):
-        bad_solution += [i+1, 0]
-    return bad_solution
-
 
 # EXCHANGE RULES swap(S, i, j), relocation(S, i, j) and two_opt(S, i, j)
 
@@ -135,7 +117,8 @@ def calculate_initial_temperature(problem, S, operators, rng, omega, num_neighbo
 # ALGORITHM SMSA
 
 INITIAL_SOLUTION_METHODS = {
-    "bad": basic_bad_solution
+    "flower": flower_routes,
+    "clarke_wright": clarke_wright_string
 }
 
 def is_feasible(problem, S):
@@ -144,7 +127,7 @@ def is_feasible(problem, S):
             return False
     return True
 
-def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad', seed = 23, verbose = False):
+def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'flower', seed = 23, verbose = False):
     P = [1/len(operators)] * len(operators)
     problem.calculate_distance_matrix_km()
     return sa.smsa(S0=INITIAL_SOLUTION_METHODS[method](problem),
@@ -158,22 +141,7 @@ def smsa(problem, tau, T_end, LevelLoop, operators, omega = 999, method = 'bad',
 
 # OUTPUT IN THE COMMON FORMAT OF SCENARIO 2
 
-def string_to_arcs(problem, S):
-    """Arcs of a string solution in the common format of scenario 2.
-
-    Returns:
-        DataFrame with columns i, j, q: one row per arc used, q = load on the arc in tonnes
-        (the truck leaves the depot full and the load decreases after each delivery).
-    """
-    arcs = []
-    for r in string_to_routes(S):
-        load = sum(problem.demands_kg[node] for node in r)
-        for a, b in zip(r[:-1], r[1:]):
-            arcs.append([a, b, round(load / 1000, 2)])
-            load -= problem.demands_kg[b]
-    return pd.DataFrame(arcs, columns=['i', 'j', 'q'])
-
-def solve_sa(problem, tau, T_end, LevelLoop, operators, omega=1000, method='bad', seed=23, verbose=False):
+def solve_sa(problem, tau, T_end, LevelLoop, operators, omega=1000, method='flower', seed=23, verbose=False):
     """Run the SMSA and return the solution in the common format of scenario 2.
 
     Returns:
