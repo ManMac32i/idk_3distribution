@@ -1,0 +1,40 @@
+# include_tare: True
+# include_build: True
+# truck_tare_kg: 100
+# car_tare_kg: 100
+# instance: 3
+# method: smsa
+# operators: exchange_status eliminate add swap relocation 2-opt
+# tau: 0.99
+# T_end: 0.1
+# LevelLoop: 500
+# omega: 1000
+# seed: 23
+# T0: 20019406.72
+# runtime: 88.69
+# obj_val_g: 96329.46
+# n_trips: 5
+# initial_solution_method: clarke_wright_closest_refrigerator
+# candidates_refrigerators_fpath: results/scenario3/candidates/grid_instance3_sizekm1.txt
+--- ASSIGNED REFRIGERATORS (refrigerator_label: [client indices]) ---
+4: [4, 15, 17, 24]
+9: [5, 6, 8, 12, 21, 29]
+10: [2, 3, 16, 20, 28]
+15: [0, 18, 23]
+17: [7, 11, 22, 25, 27]
+22: [10, 13, 14]
+66: [1, 9, 19, 26]
+--- TRUCK ROUTING SOLUTION ---
+i,j,q
+0,9,10000.0
+9,0,0.0
+0,10,9700.0
+10,22,3700.0
+22,0,0.0
+0,66,3800.0
+66,0,0.0
+0,17,7800.0
+17,0,0.0
+0,4,9900.0
+4,15,4500.0
+15,0,0.0

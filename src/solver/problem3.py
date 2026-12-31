@@ -250,8 +250,8 @@ class Problem3(Problem):
         refrigerators_demand = sa.get_refrigerators_demand(self, assigned_refrigerators)
         routes = [r[1:-1] for r in string_to_routes(routing_string)]
         meta = {"candidates_refrigerators_fpath": self.candidates_coords_fpath,
-                "objective_value": calculate_emissions(self, self.candidates_coords, assigned_refrigerators,
-                                                       refrigerators_demand, routes),
+                "obj_val_g": calculate_emissions(self, self.candidates_coords, assigned_refrigerators,
+                                                 refrigerators_demand, routes),
                 "global_iteration": global_iteration,
                 "phase": phase,
                 "open_refrigerators": len(np.unique(routing_string[routing_string != 0]))}
@@ -390,11 +390,11 @@ class Problem3(Problem):
                                                                   self.include_tare, self.include_build)
 
         meta = {"candidates_refrigerators_fpath": candidates_coords_fpath,
-                "objective_value": calculate_emissions(self,
-                                                       candidates_coords,
-                                                       assigned_refrigerators,
-                                                       refrigerators_demand,
-                                                       truck_routes)
+                "obj_val_g": calculate_emissions(self,
+                                                 candidates_coords,
+                                                 assigned_refrigerators,
+                                                 refrigerators_demand,
+                                                 truck_routes)
                 }
         solution_arcs_format = get_arcs_from_routes(truck_routes, truck_qties)
 
@@ -406,7 +406,7 @@ class Problem3(Problem):
         return {
             "truck_routing_solution": solution_arcs_format,
             "assigned_refrigerators": assigned_refrigerators,
-            "objective_value": meta["objective_value"],
+            "objective_value": meta["obj_val_g"],
             "filepath": path if save_results else None
         }
 
