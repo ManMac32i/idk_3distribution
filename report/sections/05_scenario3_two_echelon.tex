@@ -57,7 +57,80 @@ analysis.
 %CHECK 1km or 3km?
 
 \subsubsection{K-means}\label{sec:s3-kmeans}
-% TODO. Code: src/solver/scenario3/candidates_kmeans.py (not implemented yet)
+% Code: src/solver/scenario3/candidates_kmeans.py. Details: docs/candidates_kmeans.md
+
+The grid places candidates everywhere in the box, also where there are no clients. With
+k-means we place them where the clients are: we group the clients into $k$ clusters and
+take the centre of each cluster as a candidate. K-means looks for the centres
+$\mu_1,\dots,\mu_k$ that minimise the \emph{inertia}
+\begin{equation}\label{eq:inertia}
+  I(k)=\sum_{i\in\N}\ \min_{j=1,\dots,k}\norm{p_i-\mu_j}_2^2 ,
+\end{equation}
+the sum of the squared distances from each client to its nearest centre, and each centre is
+the mean position of its clients. Only the clients are used, since the depot is
+already a delivery point. We use the k-means of scikit-learn~\cite{scikit-learn} with the
+k-means++ initialisation~\cite{kmeanspp} and 5 restarts, keeping the one with the lowest inertia, and a
+fixed random seed so that the candidates can be reproduced.
+
+\paragraph{Choice of $k$.} The number of clusters is not known in advance, so we run k-means for
+several values of $k$ and keep the centres of all of them.
+\begin{itemize}
+  \item \emph{Upper bound $k_{UB}$}: the smallest $k$ such that every client is at most
+        $\bar r/2=3$ km from its centre, the distance that can be cycled. With $k_{UB}$ centres
+        every client already has a site within bike distance, so we do not consider larger
+        values. We find $k_{UB}$ by doubling $k$ and then by bisection.
+  \item \emph{Elbow $k^*$}: $I(k)$ always decreases with $k$, fast at first and then slowly.
+        We take the elbow of the curve for $k=1,\dots,k_{UB}$ with the kneedle
+        method~\cite{kneedle}: both axes are scaled to $[0,1]$ and the elbow is the point
+        farthest below the line that joins the first and the last points.
+  \item \emph{Values in between}: the midpoints of $[1,k^*]$ and $[k^*,k_{UB}]$, rounded up.
+        Values below $k^*$ are kept because the location-routing methods may open few
+        refrigerators, and the centres of a few large clusters are sites that no larger
+        $k$ gives.
+\end{itemize}
+
+\paragraph{Additional sites.} A centre may be more than 3 km from some of its clients, who
+then have to drive. To give the location-routing methods the chance to keep them on the
+bike, we add, for every client $i\in\Nb$ farther than 3 km from its centre $\mu$:
+\begin{itemize}
+  \item the point of the circle of radius 3 km around $p_i$ that is closest to $\mu$,
+        $p_i+\frac{\bar r}{2}\,\frac{\mu-p_i}{\norm{\mu-p_i}_2}$;
+  \item for every other such client $j$ of the same cluster whose circle meets the
+        circle of $i$, the intersection point closer to $\mu$, which both clients can reach by bike.
+\end{itemize}
+Finally, candidates less than 100 m apart are merged. As for the grid, a candidate may
+coincide with a client.
+
+Table~\ref{tab:s3-kmeans} gives the values of $k$ and the size of the resulting candidate
+set. Instance 5 has no client that can bike and all its clients are within 3 km of their mean,
+so it gets a single candidate. In instances 11 and 12 most clients can bike and the additional sites give
+more than a thousand candidates, too many for the exact model.
+
+\begin{table}[H]
+\centering
+\small
+\caption{K-means candidate sites (depot not included). ``Centres'' counts only the centres
+of the clusters, ``Total'' adds the additional sites. The last column is the grid with
+1 km cells, for comparison.}\label{tab:s3-kmeans}
+\begin{tabular}{rrrrlrrr}
+\toprule
+Inst. & Clients & $k_{UB}$ & $k^*$ & Values of $k$ & Centres & Total & Grid 1 km \\
+\midrule
+1  & 31      & 6  & 3 & 2, 3, 5, 6    & 13 & 14      & 100 \\
+2  & 59      & 6  & 3 & 2, 3, 5, 6    & 15 & 28      & 100 \\
+3  & 30      & 2  & 2 & 2             & 2  & 2       & 70 \\
+4  & 49      & 4  & 2 & 2, 3, 4       & 7  & 17      & 100 \\
+5  & 18      & 1  & 1 & 1             & 1  & 1       & 20 \\
+6  & 59      & 3  & 2 & 2, 3          & 5  & 5       & 56 \\
+7  & 100     & 13 & 3 & 2, 3, 8, 13   & 25 & 136     & 285 \\
+8  & 100     & 10 & 3 & 2, 3, 7, 10   & 20 & 121     & 304 \\
+9  & 100     & 9  & 3 & 2, 3, 6, 9    & 16 & 47      & 231 \\
+10 & 100     & 10 & 4 & 3, 4, 7, 10   & 22 & 54      & 255 \\
+11 & 3\,000  & 37 & 7 & 4, 7, 22, 37  & 65 & 1\,755  & 280 \\
+12 & 4\,000  & 51 & 8 & 5, 8, 30, 51  & 91 & 2\,124  & 280 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Exact location-routing model}\label{sec:s3-milp}
 % TODO. Code: src/solver/scenario3/location_routing_gurobi.py (not implemented yet)

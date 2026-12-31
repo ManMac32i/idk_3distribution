@@ -54,7 +54,7 @@ For January 4 the report can describe the model without results.
 
 ### Other
 - [ ] **C14. (optional)** Scenario 3 with k-means candidates. The old results were deleted because the tare was wrong. ⚠️
-- [ ] **C15. (optional)** Add `scikit-learn` to `requirements.txt`: the k-means code needs it.
+- ~~[ ] **C15. (optional)** Add `scikit-learn` to `requirements.txt`: the k-means code needs it.~~
 - [ ] **C16. (optional)** Update the Gurobi reference values written in `experiments/scenario2.py`: they use the 10,000 kg tare. ⚠️
 
 ---
@@ -88,7 +88,7 @@ For January 4 the report can describe the model without results.
 ### Section 5: Scenario 3 (the least advanced section)
 - ~~[ ] **R17. (must)** Problem and objective: truck routes + refrigerators + client trips. State the assumptions: all deliveries in one day, and how clients are assigned.~~ ⚠️ C12
 - [ ] **R18. (must)** Grid: correct the cell size and ~~check the sentence "the depot is always a candidate" (the code adds it when it loads the file).~~ ⚠️ D4
-- [ ] **R19. (must)** K-means candidates: describe the method. The draft says "not implemented yet", but the code exists.
+- ~~[ ] **R19. (must)** K-means candidates: describe the method. The draft says "not implemented yet", but the code exists.~~
 - ~~[ ] **R20. (must)** Exact location-routing model (Section 5.3): sets, variables, objective, constraints. Take it from the code in `conic_gurobi.py`.~~ ⚠️ C11, C12
 - [ ] **R21. (must)** Metaheuristic: Clarke-Wright, then simulated annealing with its location moves (move, close and open a refrigerator). Report its own parameters: 500 moves per level, not the 5000 of Scenario 2. The file named in the draft does not exist. ⚠️ C7
 - [ ] **R22. (must)** Results: Clarke-Wright vs simulated annealing on the grid. Say that k-means and exact results will follow, if not ready. ⚠️ C7, C13, C14
