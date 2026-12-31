@@ -22,7 +22,7 @@ def run(instances):
     for k in instances:
         # tau, T_end, LevelLoop and omega: default values, the same as in the report
         problem = Problem2(k, include_tare=True, include_build=True)
-        problem.solve_sa(seed=SEED, results_fname_prefix=f"sa_seed{SEED}", verbose=True)
+        problem.solve_sa(LevelLoop=500, seed=SEED, results_fname_prefix=f"sa_seed{SEED}", verbose=True)
         name = f"sa_seed{SEED}_instance_{k}.csv"
         shutil.copy(f"local_results/scenario2/{name}", f"{FOLDER}/{name}")
         print(f"Saved {FOLDER}/{name}")
