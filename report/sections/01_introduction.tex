@@ -1,0 +1,103 @@
+\section{Introduction}\label{sec:intro}
+
+\subsection{Context and objective}
+
+Perishable goods have to be kept cold during transport and storage. Both
+activities emit \COtwo{}, and the amount depends on how the distribution is
+organised.
+
+In this project, one depot has to supply a set of clients with known positions
+and demands. The goods can travel in different ways: the clients can collect
+them, trucks can deliver them, or the two can be combined. The objective is to
+compare the \COtwo{} emissions of these distribution schemes on the same
+12 instances, with the same emission model.
+
+\subsection{The three distribution schemes}
+
+We study three schemes, one per scenario. Figure~\ref{fig:schemes} shows them on
+the same small example.
+\begin{itemize}[nosep]
+\item \textbf{Scenario 1, drive}: every client goes to the depot by bicycle or by
+car and collects its goods.
+\item \textbf{Scenario 2, routing}: a fleet of refrigerated trucks starts from the
+depot and delivers the goods to all the clients.
+\item \textbf{Scenario 3, two-echelon}: trucks deliver the goods to local
+refrigerators, and each client collects its goods at the nearest delivery point,
+a refrigerator or the depot.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\tikzset{
+  scheme/.style={x=1.12cm,y=1.12cm,>=stealth},
+  client/.style={circle,fill=red!75!black,inner sep=1.6pt},
+  depot/.style={rectangle,fill=black,inner sep=3pt},
+  fridge/.style={circle,draw=ceruleanblue,fill=ceruleanblue!30,thick,inner sep=3pt},
+  truck/.style={->,ceruleanblue,thick},
+  car/.style={<->,black!70},
+  bike/.style={<->,codegreen,densely dashed,thick}}
+
+\newcommand{\schemepoints}{%
+  \node[depot]  (0) at (0,0) {};
+  \node[client] (a) at (-1.6,1.3) {};
+  \node[client] (b) at (-0.5,1.6) {};
+  \node[client] (c) at (1.4,1.5) {};
+  \node[client] (d) at (1.8,0.3) {};
+  \node[client] (e) at (1.3,-1.3) {};
+  \node[client] (f) at (-0.3,-0.7) {};
+  \node[client] (g) at (-1.5,-1.2) {};
+  \node[client] (h) at (-0.7,0.3) {};}
+\begin{subfigure}{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scheme]
+  \schemepoints
+  \foreach \i in {a,b,c,d,e,g} \draw[car] (\i) -- (0);
+  \foreach \i in {f,h} \draw[bike] (\i) -- (0);
+\end{tikzpicture}
+\caption{Scenario 1: drive}
+\end{subfigure}\hfill
+\begin{subfigure}{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scheme]
+  \schemepoints
+  \foreach \i/\j in {0/b,b/a,a/h,h/g,g/f,f/0,0/c,c/d,d/e,e/0}
+    \draw[truck] (\i) -- (\j);
+\end{tikzpicture}
+\caption{Scenario 2: routing}
+\end{subfigure}\hfill
+\begin{subfigure}{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scheme]
+  \schemepoints
+  \node[fridge] (r) at (-1.1,1.0) {};
+  \node[fridge] (s) at (1.2,0.9) {};
+  \foreach \i/\j in {0/r,r/s,s/0} \draw[truck] (\i) -- (\j);
+  \foreach \i/\j in {b/r,e/0,g/0} \draw[car] (\i) -- (\j);
+  \foreach \i/\j in {a/r,c/s,d/s,f/0,h/0} \draw[bike] (\i) -- (\j);
+\end{tikzpicture}
+\caption{Scenario 3: two-echelon}
+\end{subfigure}
+
+\medskip
+\begin{tikzpicture}[scheme,font=\footnotesize]
+  \node[depot,label=right:Depot]         at (0,0) {};
+  \node[client,label=right:Client]       at (1.6,0) {};
+  \node[fridge,label=right:Refrigerator] at (3.2,0) {};
+  \draw[truck] (5.6,0) -- (6.2,0) node[right,black] {Truck};
+  \draw[car]   (7.6,0) -- (8.2,0) node[right,black] {Car};
+  \draw[bike]  (9.3,0) -- (9.9,0) node[right,black] {Bicycle};
+\end{tikzpicture}
+\caption{The three distribution schemes on the same example.}\label{fig:schemes}
+\end{figure}
+
+\subsection{Outline of the report}
+
+Section~\ref{sec:data} describes the instances, the parameters and the emission
+model shared by all the scenarios. Sections~\ref{sec:s1}, \ref{sec:s2}
+and~\ref{sec:s3} study the three scenarios one by one. Scenario 1 only needs a
+direct computation. For scenario 2 we present an exact method and a heuristic.
+For scenario 3 we present two models, a linear one where the refrigerators are
+chosen from a set of candidate sites and a non-linear one where their locations
+are free, and then a metaheuristic. Section~\ref{sec:comparison} compares the
+emissions of the three scenarios, and Section~\ref{sec:conclusions} gives the
+conclusions.
