@@ -203,6 +203,9 @@ class Problem2(Problem):
         subtitle lists every metadata entry found at the top of the CSV file,
         whatever its keys are, so the function works for any solution method.
 
+        Instances with more than 500 clients (11 and 12) are drawn in a simpler way: small points, no arrows,
+        and the first and last arc of each trip (from and to the depot) almost transparent.
+
         Expected CSV format (as written by ``save_solution_csv`` for every method):
 
         * Optional metadata lines at the top, each of the form ``# key: value``
@@ -260,10 +263,39 @@ class Problem2(Problem):
         palette = ["#636EFA", "#EF553B", "#00CC96", "#AB63FA", "#FFA15A",
                    "#19D3F3", "#FF6692", "#B6E880", "#FF97FF", "#FECB52"]
 
+        trips = split_trips(df)
+        large = self.n_clients() > 500
+        if large:
+            # sort the trips by their angle around the depot, so neighbouring trips have different colours
+            def trip_angle(trip):
+                centre = coords[trip[1:-1]].mean(axis=0) - coords[0]
+                return np.arctan2(centre[1], centre[0])
+            trips.sort(key=trip_angle)
+
         fig = go.Figure()
-        for t, trip in enumerate(split_trips(df), start=1):
+        for t, trip in enumerate(trips, start=1):
             color = palette[(t - 1) % len(palette)]
             group = f"trip {t}"
+
+            if large:
+                clients = trip[1:-1]
+                # None breaks the line between the first and the last arc
+                fig.add_trace(go.Scatter(
+                    x=[coords[0, 0], coords[clients[0], 0], None, coords[clients[-1], 0], coords[0, 0]],
+                    y=[coords[0, 1], coords[clients[0], 1], None, coords[clients[-1], 1], coords[0, 1]],
+                    mode="lines", legendgroup=group, showlegend=False,
+                    line=dict(color=color, width=1), opacity=0.15, hoverinfo="skip",
+                ))
+                fig.add_trace(go.Scatter(
+                    x=coords[clients, 0], y=coords[clients, 1],
+                    mode="lines+markers", name=group, legendgroup=group,
+                    line=dict(color=color, width=1.5),
+                    marker=dict(size=4, color=color),
+                    text=[f"{group}, node {n}" for n in clients],
+                    customdata=[load.get((a, b), 0) for a, b in zip(clients, trip[2:])],
+                    hovertemplate="%{text}<br>load on next arc: %{customdata}<extra></extra>",
+                ))
+                continue
 
             fig.add_trace(go.Scatter(
                 x=coords[trip, 0], y=coords[trip, 1],
@@ -298,6 +330,8 @@ class Problem2(Problem):
                        subtitle=dict(text=info)),
             margin=dict(t=80 + 20 * len(lines)),  # room for a subtitle of any length
             yaxis_scaleanchor="x")
+        if large:
+            fig.update_layout(height=1000, template="plotly_white")
 
         if save_fig:
             fig.write_html(csv_path.replace('.csv', '.html'))
