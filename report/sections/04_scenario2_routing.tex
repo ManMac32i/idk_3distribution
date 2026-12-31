@@ -10,8 +10,6 @@ visits matters: the load decreases along the trip.
 \subsection{Exact method: flow formulation}\label{sec:s2-milp}
 % Code: src/solver/scenario2/gurobi.py
 
-%CHECK THE MODEL: in the obj a_ij should moltiply all the terms in the ( ).
-
 Let $V=\{0,\dots,n\}$ be the nodes and $A=\{(i,j)\in V^2: i\neq j\}$ the arcs.
 Demands and capacity are in tonnes.
 
@@ -77,8 +75,8 @@ After each temperature level, rule $o$ gets the probability
 \[
 P_o=0.1+0.7\,\frac{s_o}{\sum_{o'}s_{o'}},
 \]
-where $s_o$ is the number of its moves accepted in that level. If no move was
-accepted, the probabilities do not change.
+where $s_o$ is the number of its accepted moves in that level that changed the cost.
+If there is no such move, the probabilities do not change.
 
 \paragraph{Initial solution and temperature.} We start with the string
 $S^0=(0,1,0,2,\dots,n,0)$, one trip per client, which is feasible when no demand exceeds $C$. We then
@@ -111,20 +109,16 @@ $M=5000$ from~\cite{xiao2012}. The paper gives no value for $\omega$; we use
 $1000$ g of \COtwo{} per kg above the capacity.
 
 \paragraph{Differences with the paper.}
-% TODO: summarise docs/smsa_scenario2.md (no fixed vehicle cost, end of a trip, meaning of "success").
 We made four changes with respect to the paper:
 \begin{itemize}[nosep]
 \item \textbf{No fixed vehicle cost.} The model of the paper has a fixed cost for each vehicle, set to zero in its experiments. We remove it. The empty weight and the building emissions of the truck are in the cost of each arc.
 \item \textbf{End of a trip.} The paper finds the end of a trip from the start of the next one, which does not exist for the last trip. We use the next zero in the string.
-\item \textbf{Meaning of ``success''.} The paper counts the accepted moves ``of improving the incumbent solution''. We count all the accepted moves that change the cost, including those that increase it. %TO DO: ASK GAIA
+\item \textbf{Meaning of ``success''.} The paper counts the accepted moves ``of improving the incumbent solution''. We count all the accepted moves that change the cost, including those that increase it.
 \item \textbf{Best solution.} The paper relies on a large $\omega$ to avoid trips above the capacity. We also check the capacity before we store a new best solution.
 \end{itemize}
 
 \subsection{Results}\label{sec:s2-results}
 Table~\ref{tab:s2} compares the emissions and the running times of the exact method and of simulated annealing on instances 1 to 10.
-%\subsubsection{Performance of the exact method}
-% TODO: run experiments/gurobi_sc2_performance_analysis.py (benchmark_gurobi).
-% Compare with / without the optional cuts: root bound, gap, time, nodes.
 We also plan to compare the exact method with and without the optional cuts in the
 next steps of the project. The results below are without these cuts.
 
@@ -133,27 +127,49 @@ next steps of the project. The results below are without these cuts.
 \begin{table}[H]
 \centering
 \caption{Scenario 2 emissions, with empty weight (100 kg) and with truck building
-emissions. Gurobi stops when the gap is at most 1\%. One SMSA run (seed 0).}\label{tab:s2}
+emissions. Gurobi stops when the gap is at most 1\%. One SMSA run (seed 0).
+The two methods ran on different computers, so their times are not directly
+comparable.}\label{tab:s2}
 \begin{tabular}{rrrrrrrr}
 \toprule
 & & \multicolumn{3}{c}{Gurobi} & \multicolumn{3}{c}{SMSA} \\
 \cmidrule(lr){3-5}\cmidrule(l){6-8}
 Instance & Clients & kg of \COtwo{} & Gap (\%) & Time (s) & kg of \COtwo{} & Trips & Time (s) \\
 \midrule
-1 & 31 & 84.67 & 0.99 & 0.25 & -- & -- & -- \\
-2 & 59 & 160.90 & 0.99 & 1.23 & -- & -- & -- \\
-3 & 30 & 78.80 & 1.00 & 0.57 & -- & -- & -- \\
-4 & 49 & 84.26 & 1.00 & 1.23 & -- & -- & -- \\
-5 & 18 & 27.16 & 0.98 & 0.13 & -- & -- & -- \\
-6 & 59 & 88.44 & 0.57 & 0.55 & -- & -- & -- \\
-7 & 100 & 331.02 & 1.00 & 6.83 & -- & -- & -- \\
-8 & 100 & 388.74 & 0.98 & 4.73 & -- & -- & -- \\
-9 & 100 & 297.94 & 0.89 & 8.00 & -- & -- & -- \\
-10 & 100 & 207.96 & 1.00 & 11.44 & -- & -- & -- \\
+1 & 31 & 84.67 & 0.99 & 0.25 & 84.50 & 10 & 1\,301.14 \\
+2 & 59 & 160.90 & 0.99 & 1.23 & 160.86 & 17 & 2\,725.72 \\
+3 & 30 & 78.80 & 1.00 & 0.57 & 78.59 & 7 & 650.30 \\
+4 & 49 & 84.26 & 1.00 & 1.23 & 84.04 & 14 & 1\,140.41 \\
+5 & 18 & 27.16 & 0.98 & 0.13 & 27.09 & 7 & 1\,377.23 \\
+6 & 59 & 88.44 & 0.57 & 0.55 & 88.44 & 22 & 1\,728.95 \\
+7 & 100 & 331.02 & 1.00 & 6.83 & 331.58 & 24 & 371.47 \\
+8 & 100 & 388.74 & 0.98 & 4.73 & 388.63 & 28 & 499.63 \\
+9 & 100 & 297.94 & 0.89 & 8.00 & 298.14 & 24 & 534.85 \\
+10 & 100 & 207.96 & 1.00 & 11.44 & 208.08 & 21 & 839.73 \\
 \bottomrule
 \end{tabular}
 \end{table}
-% TODO: other instances and seeds (experiments/scenario2.py, run_paper_parameters)
+% Sources: results/scenario2/truckTare_100/ (SMSA: sa_seed0_instance_<k>.csv)
+
+\paragraph{Comparison of the two methods.} The emissions of SMSA differ from those of
+Gurobi by $-0.26$\% to $+0.17$\%. SMSA finds a better solution in instances 1, 2, 3, 4,
+5 and 8. This is possible because Gurobi stops at a gap of 1\%, so its solution may not
+be optimal. In instance 6 the two values are equal after rounding, and in instances 7, 9
+and 10 Gurobi is slightly better. The largest difference is 0.26\%, in instances 3, 4
+and 5, with 30, 49 and 18 clients. From the lower bounds of Gurobi, the SMSA solutions
+are at most 1.18\% above the optimum. SMSA takes from 371.47 to 2\,725.72 seconds, while
+Gurobi needs at most 11.44 seconds on these instances. SMSA was run only once for each
+instance, so another seed could give a different result.
+
+Figure~\ref{fig:s2-routes} shows the optimal routes of instance 5, with emissions of
+27.09 kg. SMSA reaches this value, while the Gurobi value in Table~\ref{tab:s2} is
+27.16 kg because that run stopped at a gap of 0.98\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{images/routes_instance_5.png}
+  \caption{Optimal routes of instance 5 (27.09 kg of \COtwo{}).}\label{fig:s2-routes}
+\end{figure}
 
 \paragraph{Instances 11 and 12.} We have no results for these two instances. They have
 3\,000 and 4\,000 clients, so the exact model has about 9 and 16 million binary
@@ -161,14 +177,3 @@ variables, and Gurobi found no feasible solution within the time limit of one ho
 We did not run SMSA on them, because we estimate that one run would take several
 hours. We plan to solve them with a faster heuristic in the next steps of the
 project.
-
-% Sources: results/scenario2/gurobi_instance_1_example.csv, gurobi_instance_5.csv, sa_seed0_instance_5.csv.
-% Instance 1: the header of the CSV says 3387088.51 (old distance units). Evaluating its routes
-% with the current Problem.route_co2 gives 338708.85 g, the value used here.
-
-% TODO: figure with the routes of instance 5 (Problem2.plot_trips_scenario2), saved in images/
-% \begin{figure}[H]
-%   \centering
-%   \includegraphics[width=0.7\textwidth]{images/routes_instance_5.png}
-%   \caption{Optimal routes of instance 5.}\label{fig:s2-routes}
-% \end{figure}

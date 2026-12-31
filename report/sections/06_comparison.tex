@@ -2,34 +2,43 @@
 
 \subsection{Base case}\label{sec:comparison-base}
 
+Table~\ref{tab:comparison} compares the emissions of the scenarios. For Scenario 2 we
+take the better of the two solutions in Table~\ref{tab:s2}: SMSA in instances 1 to 5 and
+8, and Gurobi in instances 7, 9 and 10. In instance 6 the two values are equal.
+
 \begin{table}[H]
 \centering
-\caption{Emissions of the three scenarios in kg of \COtwo{}, with empty weight
-and without building emissions.}\label{tab:comparison}
+\caption{Emissions of the three scenarios in kg of \COtwo{}, with empty weight and with
+truck building emissions. The building emissions of cars and bikes are not included. A
+dash means that we have no result yet.}\label{tab:comparison}
 \begin{tabular}{rrrr}
 \toprule
 Instance & Scenario 1 & Scenario 2 & Scenario 3 \\
 \midrule
-1 & 997.47 & 338.71 & -- \\
-2 & 1\,933.96 & -- & -- \\
-3 & 935.29 & -- & -- \\
-4 & 978.03 & -- & -- \\
-5 & 285.08 & 110.34 & -- \\
-6 & 908.85 & -- & -- \\
-7 & 4\,079.14 & -- & -- \\
-8 & 4\,472.07 & -- & -- \\
-9 & 3\,404.40 & -- & -- \\
-10 & 2\,676.48 & -- & -- \\
-11 & 40\,931.28 & -- & -- \\
-12 & 112\,085.05 & -- & -- \\
+1 & -- & 84.50 & -- \\
+2 & -- & 160.86 & -- \\
+3 & -- & 78.59 & -- \\
+4 & -- & 84.04 & -- \\
+5 & -- & 27.09 & -- \\
+6 & -- & 88.44 & -- \\
+7 & -- & 331.02 & -- \\
+8 & -- & 388.63 & -- \\
+9 & -- & 297.94 & -- \\
+10 & -- & 207.96 & -- \\
+11 & -- & -- & -- \\
+12 & -- & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
-% TODO: the subject lists the building of the truck among the base-case assumptions.
-%       Decide whether this table includes it (include_build=True for the trucks).
+% TODO: Scenario 1 column: rerun with the car of 100 kg. The old values used a car of 2 t, do not use them.
+% TODO: Scenario 3 column (same settings: empty weights of configuration.py, truck building emissions).
 
 \subsection{Sensitivity analysis}\label{sec:comparison-sensitivity}
 % TODO: empty weight, building emissions, grid cell size, truck lifespan.
 
 \subsection{Discussion}\label{sec:comparison-discussion}
-% TODO: which scheme emits least, and for which kind of instance (clustered, spread out, large).
+In Scenario 1 each client makes its own trips to the depot, while in Scenario 2 one truck
+serves several clients in the same trip. Also, a truck emits less than a car for each tonne
+and km (311 g against 772 g of \COtwo{}).
+% TODO: after the Scenario 1 rerun, add the reduction of Scenario 2 with respect to Scenario 1.
+% TODO: add Scenario 3, then say which scheme emits least and for which kind of instance (clustered, spread out, large).
